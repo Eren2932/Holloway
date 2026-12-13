@@ -21,7 +21,7 @@ namespace Holloway
             RenderSettings.reflectionIntensity = .06f;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogDensity = .097f;
+            RenderSettings.fogDensity = .067f;
             RenderSettings.fogColor = new Color(.057f,.077f,.082f);
             var mist = RenderSettings.fogColor;
             mist.a = RenderSettings.fogDensity*RenderSettings.fogDensity*1.442695f;
@@ -58,6 +58,8 @@ namespace Holloway
             buzz = audio.Source(baseT,true,audio.Buzz,.16f);
             arc = audio.Source(baseT,true);
         }
+
+        public void Surge() { wait = 0; }
 
         public void Tick(float dt)
         {

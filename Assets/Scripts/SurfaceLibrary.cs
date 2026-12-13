@@ -83,15 +83,15 @@ namespace Holloway
                 float veins = Noise(u,v,57,8,key+1);
                 float pores = Noise(u,v,91,91,key+2);
                 float damage = .43f*damp + .28f*Noise(u,v,18,18,key+3) + .19f*pores + .1f*grit;
-                float chip = Mathf.SmoothStep(0,1,(damage-.60f)*23);
+                float chip = Mathf.SmoothStep(0,1,(damage-.665f)*15);
                 float h = .23f*pores + .08f*grit;
                 Color color = paint;
                 if (kind == Skin.Tile)
                 {
-                    int edge = Mathf.Min(Mathf.Min(x%128,127-x%128), Mathf.Min(y%128,127-y%128));
-                    float seam = Mathf.SmoothStep(0,1,(edge-1+pores*2)/4f);
-                    color *= (.83f + .28f*Grain(x/128,y/128,key)) * (.27f+.73f*seam);
-                    h = h*.21f + seam*.72f - .13f*chip;
+                    int edge = Mathf.Min(Mathf.Min(x%64,63-x%64), Mathf.Min(y%64,63-y%64));
+                    float seam = Mathf.SmoothStep(0,1,(edge+pores*.6f)/2.2f);
+                    color *= (.94f + .12f*Grain(x/64,y/64,key)) * (.27f+.73f*seam);
+                    h = h*.21f + seam*.72f - .065f*chip;
                 }
                 else if (kind == Skin.Iron || kind == Skin.Paint)
                 {
@@ -105,11 +105,11 @@ namespace Holloway
                 else
                 {
                     float stain = Mathf.Clamp01((veins-.46f)*damp*2);
-                    color = Color.Lerp(paint,new Color(.29f,.265f,.235f),chip) * (1-.36f*stain);
+                    color = Color.Lerp(paint,new Color(.29f,.265f,.235f),chip*.64f) * (1-.21f*stain);
                     h += .09f*veins - .4f*chip;
                     if (kind == Skin.Slab && (x%256<3 || y%256<3)) { h -= .32f; color *= .56f; }
                 }
-                color *= .64f+.25f*damp+.17f*pores+.15f*grit+.26f*h;
+                color *= .735f+.124f*damp+.15f*pores+.14f*grit+.19f*h;
                 color.a = 1;
                 albedo[k] = color;
             }

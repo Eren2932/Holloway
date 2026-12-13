@@ -56,7 +56,7 @@ Shader "Holloway/Mobile/Diffuse"
                 half cone = saturate((-dot(dir,_TorchAxis.xyz) - _TorchCone.x) * _TorchCone.y);
                 cone = cone * cone * (3.0h - 2.0h * cone);
                 half rangeFade = saturate(1.0h - d2 * _TorchAxis.w);
-                half beam = cone * rangeFade * saturate(dot(i.normal,dir)) * _TorchOrigin.w / (1.0h + .14h*d2);
+                half beam = cone * rangeFade * saturate(dot(i.normal,dir)) * _TorchOrigin.w / (1.45h + .115h*d2);
                 half3 diffuse = tex2D(_MainTex,i.uv).rgb * _Color.rgb;
                 half3 lit = diffuse * (i.baseFog.rgb + half3(1,.935,.81)*beam) + _Glow.rgb;
                 return half4(lerp(_MistTint.rgb,lit,i.baseFog.a),1);

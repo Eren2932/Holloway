@@ -18,12 +18,18 @@ namespace Holloway
         int moveId = -1, viewId = -1;
         Vector2 anchor;
 
-        public void Clear()
+        public void ReleaseFingers()
         {
             moveId = viewId = -1;
             Movement = Vector3.zero;
             Swipe = Vector2.zero;
-            Run = Low = Interact = ToggleLight = Resume = Quit = false;
+            Interact = ToggleLight = Resume = Quit = false;
+        }
+
+        public void Clear()
+        {
+            ReleaseFingers();
+            Run = Low = false;
         }
 
         public void Layout()
@@ -96,7 +102,7 @@ namespace Holloway
                 if (id == viewId)
                 {
                     hasView = true;
-                    if (touch.phase == TouchPhase.Moved) Swipe += touch.deltaPosition/safe.height;
+                    if (touch.phase == TouchPhase.Moved) Swipe += Vector2.ClampMagnitude(touch.deltaPosition/safe.height,.42f);
                 }
             }
             if (!hasMove || moveId<0) { moveId = -1; Movement = Vector3.zero; }

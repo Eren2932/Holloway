@@ -22,6 +22,11 @@ namespace Holloway
             var vertices = new List<Vector3>(24);
             var uv = new List<Vector2>(24);
             var indices = new List<int>(36);
+            // Vary the origin per object, never per vertex (no cracks or broken grout).
+            Vector3 w = t.position;
+            var offset = new Vector2(w.x*.271f+w.z*.107f,w.y*.537f+w.x*.193f);
+            float density = name == "Subfloor" ? .25f : name == "Plaster" ? .22f :
+                name == "Scuffed dado" ? .31f : .43f;
             // A coarse grid only on broad faces keeps interpolated light pools smooth.
             for (int d=0;d<3;d++)
             for (int side=-1;side<=1;side+=2)
@@ -37,7 +42,7 @@ namespace Holloway
                     v[a] = side*(x/(float)nx-.5f)*size[a];
                     v[b] = (y/(float)ny-.5f)*size[b];
                     vertices.Add(v);
-                    uv.Add(d==0 ? new Vector2(v[b],v[a])*.5f : new Vector2(v[a],v[b])*.5f);
+                    uv.Add(offset + (d==0 ? new Vector2(v[b],v[a]) : new Vector2(v[a],v[b]))*density);
                     if (x==nx || y==ny) continue;
                     int i = first+y*(nx+1)+x;
                     indices.Add(i); indices.Add(i+1); indices.Add(i+nx+1);

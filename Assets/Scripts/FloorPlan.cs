@@ -8,20 +8,26 @@ namespace Holloway
     public sealed class FloorPlan
     {
         public readonly List<DoorInteractable> Doors = new List<DoorInteractable>();
+        public DoorInteractable Entrance { get; private set; }
+        public DoorInteractable Airlock { get; private set; }
+        public readonly Transform Bench;
+        public readonly ChapterItem[] Items = new ChapterItem[6];
+        readonly Chapter chapter;
         readonly Transform root;
         readonly SurfaceLibrary m;
         readonly PlayerController player;
         readonly SoundBank audio;
 
-        public FloorPlan(Transform root, SurfaceLibrary materials, PlayerController p, SoundBank sound)
+        public FloorPlan(Transform root, SurfaceLibrary materials, PlayerController p, SoundBank sound, Chapter state)
         {
             this.root = root;
+            chapter = state;
             m = materials;
             player = p;
             audio = sound;
             // One floor collider across the entire plan: no controller bumps on room seams.
-            Box(root,"Subfloor",new Vector3(3,-.1f,3),new Vector3(21,.2f,19),m.Floor,true);
-            Box(root,"Soffit",new Vector3(3,3.1f,3),new Vector3(21,.2f,19),m.Ceiling,true);
+            Box(root,"Subfloor",new Vector3(5,-.1f,3),new Vector3(25,.2f,19),m.Floor,true);
+            Box(root,"Soffit",new Vector3(5,3.1f,3),new Vector3(25,.2f,19),m.Ceiling,true);
             Wall(-2.8f,-5,2.8f,-5);
             Wall(-2.8f,-5,-2.8f,0);
             Wall(2.8f,-5,2.8f,0);
@@ -41,8 +47,11 @@ namespace Holloway
             Wall(12,8.65f,12,9.3f);
             Wall(12,10.7f,12,11.35f);
             Portal(12,10,90,true);
-            Box(root,"Sealed recess",new Vector3(12.32f,1.2f,10),new Vector3(.16f,2.4f,1.6f),m.Trim,true);
-            ServiceDetails.Dress(root,m);
+            Wall(12,8.65f,16.55f,8.65f);
+            Wall(12,11.35f,16.55f,11.35f);
+            Wall(16.55f,8.65f,16.55f,11.35f);
+            Bench = ServiceDetails.Dress(root,m);
+            StoryProps.Place(root,Bench,m,audio,chapter,Items);
         }
 
         void Wall(float x1, float z1, float x2, float z2)
@@ -57,14 +66,20 @@ namespace Holloway
                 Box(t,"Expansion joint",new Vector3(x,2.05f,0),new Vector3(.012f,1.85f,.184f),m.Ceiling);
         }
 
-        void Portal(float x, float z, float yaw, bool locked)
+        void Portal(float x, float z, float yaw, bool terminal)
         {
-            var t = Node(root,locked?"Dead end":"Threshold",new Vector3(x,0,z),yaw);
+            var t = Node(root,terminal?"Airlock":"Threshold",new Vector3(x,0,z),yaw);
             Box(t,"Lintel",new Vector3(0,2.65f,0),new Vector3(1.4f,.7f,.18f),m.Wall,true);
             Box(t,"Header",new Vector3(0,2.28f,0),new Vector3(1.42f,.064f,.237f),m.Trim,true);
             foreach (int sign in new[]{-1,1})
-                Box(t,"Jamb",new Vector3(.66f*sign,1.14f,0),new Vector3(.095f,2.28f,.23f),m.Trim,true);
-            Doors.Add(DoorInteractable.Create(t,m,player,audio,locked));
+            {
+                Box(t,"Jamb",new Vector3(.685f*sign,1.14f,0),new Vector3(.072f,2.28f,.19f),m.Trim,true);
+                Box(t,"Rebate",new Vector3(.63f*sign,1.12f,-.071f),new Vector3(.092f,2.24f,.048f),m.Trim);
+            }
+            var door = DoorInteractable.Create(t,m,player,audio,chapter,terminal);
+            Doors.Add(door);
+            if (terminal) Airlock = door;
+            else Entrance = door;
         }
     }
 }

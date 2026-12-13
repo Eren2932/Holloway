@@ -4,23 +4,27 @@ namespace Holloway
 {
     public sealed class DoorInteractable : Interactable
     {
-        const float Width = 1.2f, OpenAngle = -96f;
+        const float Width = 1.2f, OpenAngle = -92f;
         SoundBank sound;
         AudioSource hinge, handle;
         PlayerController player;
-        bool locked, wantsOpen, moving;
+        bool terminal, wantsOpen, moving;
+        Chapter chapter;
         float angle, angularSpeed, shake;
-        public bool Locked => locked;
+        public bool Locked => !chapter.CanOpen(terminal);
+        public override string Prompt => wantsOpen ? "Закрыть" : terminal ? "Открыть шлюз" : "Открыть дверь";
         public float Angle => angle;
+        public float Depth(Vector3 point) => transform.parent.InverseTransformPoint(point).z;
         Transform lever;
 
-        public static DoorInteractable Create(Transform frame, SurfaceLibrary m, PlayerController p, SoundBank bank, bool locked)
+        public static DoorInteractable Create(Transform frame, SurfaceLibrary m, PlayerController p, SoundBank bank, Chapter chapter, bool terminal)
         {
             var pivot = Parts.Node(frame,"Hinge",new Vector3(-Width*.5f,0,0));
             var d = pivot.gameObject.AddComponent<DoorInteractable>();
             d.player = p;
             d.sound = bank;
-            d.locked = locked;
+            d.terminal = terminal;
+            d.chapter = chapter;
             d.hinge = bank.Source(Parts.Node(pivot,"Pin",new Vector3(0,1,0)),true);
             d.handle = bank.Source(Parts.Node(pivot,"Latch",new Vector3(1.02f,1,0)),true);
             Parts.Box(pivot,"Leaf",new Vector3(.6f,1.13f,0),new Vector3(Width,2.22f,.076f),m.Door,true);
@@ -37,7 +41,7 @@ namespace Holloway
                 Parts.Box(pivot,"Backplate",new Vector3(1.055f,1,side*.046f),new Vector3(.103f,.25f,.022f),m.Rust);
                 Parts.Tube(pivot,"Spindle",new Vector3(1.055f,1.05f,side*.085f),.024f,.09f,new Vector3(90,0,0),m.Trim);
                 Parts.Tube(d.lever,"Lever",new Vector3(-.065f,0,side*.13f),.021f,.17f,new Vector3(0,0,90),m.Rust);
-                if (locked)
+                if (terminal)
                     for (int i=-2; i<=2; i++)
                         Parts.Box(pivot,"Caution",new Vector3(.58f+i*.14f,1.68f,side*.06f),
                             new Vector3(.07f,.28f,.012f),m.Ochre).localRotation = Quaternion.Euler(0,0,-25);
@@ -49,13 +53,16 @@ namespace Holloway
 
         public override void Use()
         {
-            if (locked)
+            if (Locked)
             {
+                chapter.Tell(terminal ? Chapter.NoPower : Chapter.MissingKey);
                 if (shake > 0) return;
                 handle.PlayOneShot(sound.Lock,.88f);
                 shake = .34f;
                 return;
             }
+            shake = 0;
+            lever.localRotation = Quaternion.identity;
             wantsOpen = !wantsOpen;
             moving = true;
             hinge.Stop();
@@ -82,7 +89,8 @@ namespace Holloway
             if (!moving && shake <= 0) return;
             float goal = wantsOpen ? OpenAngle : 0;
             float next;
-            if (locked)
+            bool rattling = shake > 0;
+            if (rattling)
             {
                 shake = Mathf.Max(0,shake-dt);
                 float t = .34f-shake;
@@ -90,7 +98,7 @@ namespace Holloway
                 next = -2.8f*Mathf.Sin(t*32)*Mathf.Exp(-t*4)*Mathf.Clamp01(shake/.09f);
             }
             else next = Mathf.SmoothDamp(angle,goal,ref angularSpeed,.245f,145,dt);
-            if (!locked && Mathf.Abs(goal-next)<.09f) next = goal;
+            if (!rattling && Mathf.Abs(goal-next)<.09f) next = goal;
             int slices = Mathf.Max(1,Mathf.CeilToInt(Mathf.Abs(next-angle)*2));
             float start = angle;
             float r = player.Capsule.radius + player.Capsule.skinWidth + .013f;
@@ -102,14 +110,14 @@ namespace Holloway
                 if (clearance < r*r && clearance < previous)
                 {
                     angularSpeed = 0;
-                    if (locked && shake <= 0) shake = .001f;
+                    if (rattling && shake <= 0) shake = .001f;
                     break;
                 }
                 previous = clearance;
                 angle = sample;
             }
             transform.localRotation = Quaternion.Euler(0,angle,0);
-            if (!locked && angle == goal)
+            if (!rattling && angle == goal)
             {
                 angularSpeed = 0;
                 moving = false;

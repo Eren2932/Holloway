@@ -32,7 +32,12 @@ namespace Holloway
                 warm += Pool(End,point,n)*(point.z>8.48f ? 1.2f : .03f);
                 float cold = Pool(Bay,point,n)*(point.x < -1.38f ? .36f : 1.1f);
                 if (point.z < 0 || point.x > 1.39f) cold *= .08f;
-                colors[i] = new Color(.085f+warm,.096f+.76f*warm,.109f+.52f*warm,cold);
+                // Aperiodic, metre-scale variation baked into vertex colours, no extra sampler.
+                float patina = .78f+.36f*Mathf.PerlinNoise(18+point.x*.32f+point.y*.18f,23+point.z*.27f+point.y*.31f);
+                float local = .11f/(1+(.58f*(point-new Vector3(-5.45f,1.45f,5.82f)).sqrMagnitude));
+                if (point.x > 12) local += .24f/(1+.43f*(point-new Vector3(16,1.8f,10)).sqrMagnitude);
+                colors[i] = new Color((.096f+warm+local*.62f)*patina,(.11f+.79f*warm+local)*patina,
+                    (.127f+.56f*warm+local*.88f)*patina,cold*patina);
             }
             mesh.colors32 = colors;
         }
@@ -45,7 +50,10 @@ namespace Holloway
             foreach (MeshFilter part in site.GetComponentsInChildren<MeshFilter>())
             {
                 Paint(part);
-                if (part.GetComponentInParent<Interactable>() != null)
+                var owner = part.GetComponentInParent<Interactable>();
+                var prop = owner as ChapterItem;
+                // Fixed paper and log meshes can batch: their input lives on the parent.
+                if (owner && (!prop || prop.Kind == Item.Key || prop.Kind == Item.Breaker))
                 {
                     part.sharedMesh.UploadMeshData(true);
                     continue;

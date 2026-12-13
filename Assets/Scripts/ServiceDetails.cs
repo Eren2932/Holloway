@@ -5,7 +5,7 @@ namespace Holloway
 {
     public static class ServiceDetails
     {
-        public static void Dress(Transform root, SurfaceLibrary m)
+        public static Transform Dress(Transform root, SurfaceLibrary m)
         {
             var bench = Node(root,"Inspection bench",new Vector3(-1.39f,0,-2.39f));
             Box(bench,"Top",new Vector3(0,.83f,0),new Vector3(1.94f,.08f,.8f),m.Door,true);
@@ -13,9 +13,6 @@ namespace Holloway
             foreach (int z in new[]{-1,1})
                 Box(bench,"Angle steel",new Vector3(.86f*x,.4f,.31f*z),new Vector3(.065f,.8f,.065f),m.Rust,true);
             Box(bench,"Apron",new Vector3(0,.724f,0),new Vector3(1.8f,.14f,.7f),m.Trim);
-            for (int i=0; i<3; ++i)
-                Box(bench,"Dust cover",new Vector3(-.56f,.889f+i*.038f,-.06f),new Vector3(.48f,.037f,.31f),i==1?m.Trim:m.Ceiling)
-                    .localRotation = Quaternion.Euler(0,i*7,0);
             Rack(root,m,new Vector3(2.29f,0,-2.5f),-90);
             Rack(root,m,new Vector3(-5.4f,0,4.33f),90);
             Rack(root,m,new Vector3(-3.4f,0,7),180);
@@ -37,14 +34,7 @@ namespace Holloway
             Box(drain,"Sump",Vector3.zero,new Vector3(.46f,.005f,.46f),m.Trim);
             for (int i=-5;i<=5;i++)
                 Box(drain,"Slat",new Vector3(.04f*i,.006f,0),new Vector3(.017f,.009f,.435f),m.Rust);
-            var box = Node(root,"Junction",new Vector3(9.64f,1.44f,8.84f));
-            Box(box,"Cabinet",Vector3.zero,new Vector3(.69f,.94f,.2f),m.Door,true);
-            Box(box,"Cover",new Vector3(0,0,.106f),new Vector3(.61f,.84f,.025f),m.Ceiling);
-            for (int k=0;k<4;++k)
-            {
-                Tube(box,"Cable",new Vector3(-.2f+.105f*k,1,0),.024f,1.07f,Vector3.zero,m.Trim);
-                Box(box,"Louvers",new Vector3(0,.29f-.047f*k,.13f),new Vector3(.41f,.02f,.025f),m.Trim);
-            }
+            return bench;
         }
 
         static void Grille(Transform root, SurfaceLibrary m, Vector3 pos, float yaw)
@@ -75,13 +65,17 @@ namespace Holloway
         static void Rack(Transform root, SurfaceLibrary m, Vector3 pos, float yaw)
         {
             var t = Node(root,"Stores",pos,yaw);
+            // One smooth collision hull: do not catch the controller on shelf corners.
+            var hull = t.gameObject.AddComponent<BoxCollider>();
+            hull.center = Vector3.up;
+            hull.size = new Vector3(2,2,.62f);
             foreach (int side in new[]{-1,1})
             foreach (int back in new[]{-1,1})
-                Box(t,"Rail",new Vector3(.97f*side,1,.28f*back),new Vector3(.05f,2,.054f),m.Rust,true);
+                Box(t,"Rail",new Vector3(.97f*side,1,.28f*back),new Vector3(.05f,2,.054f),m.Rust);
             for (int i=0;i<4;i++)
             {
                 float y = .21f+.55f*i;
-                Box(t,"Shelf",new Vector3(0,y,0),new Vector3(2,.043f,.6f),m.Trim,true);
+                Box(t,"Shelf",new Vector3(0,y,0),new Vector3(2,.043f,.6f),m.Trim);
                 for (int j=0;j<3;j++)
                 {
                     if ((i+j)%4==0) continue;

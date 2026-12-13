@@ -6,7 +6,7 @@ namespace Holloway
     {
         const int Rate = 24000;
         const float Tau = Mathf.PI*2;
-        public readonly AudioClip Step, Click, Hinge, Latch, Lock, Drone, Buzz, Crackle;
+        public readonly AudioClip Soft, Knock, Step, Click, Hinge, Latch, Lock, Drone, Buzz, Crackle;
         delegate float Wave(float t, float noise, float low);
         readonly System.Random random = new System.Random(401);
 
@@ -35,6 +35,11 @@ namespace Holloway
             Step = Render("Heel and sole",.37f,(t,n,b) =>
                 (.46f*Tone(108*t-92*t*t)+b*1.8f)*Decay(t,29) +
                 (b*.9f+.09f*n)*Decay(Mathf.Abs(t-.083f),38));
+            Soft = Render("Cloth sole",.31f,(t,n,b) =>
+                (.61f*b+.034f*n)*Decay(Mathf.Abs(t-.055f),27) + .042f*Tone(152*t)*Decay(t,21));
+            Knock = Render("Pressure main",1.4f,(t,n,b) =>
+                (.35f*Tone(162*t)+.19f*Tone(247*t)+.57f*b)*Decay(t,14)+
+                .13f*Tone(326*t)*Decay(t,4)+.09f*Tone(162*t)*Decay(Mathf.Abs(t-.19f),8));
             Click = Render("Switch",.105f,(t,n,b) =>
                 (.53f*n+.4f*Tone(2070*t))*Decay(t,165)+.4f*Tone(830*t)*Decay(Mathf.Abs(t-.034f),160));
             Hinge = Render("Hinge",1.04f,(t,n,b) =>

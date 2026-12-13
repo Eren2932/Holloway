@@ -24,17 +24,23 @@ namespace Holloway
             Capsule.radius = Radius;
             Capsule.height = Tall;
             Capsule.center = Vector3.up*(Tall*.5f);
-            Capsule.skinWidth = .026f;
+            Capsule.skinWidth = .032f;
             Capsule.minMoveDistance = 0;
-            Capsule.stepOffset = .17f;
+            Capsule.stepOffset = .045f;
             Capsule.slopeLimit = 42;
+        }
+
+        public void Stop()
+        {
+            motion = Velocity = Vector3.zero;
+            Sprint = 0;
         }
 
         public void Move(Vector3 input, bool low, bool rush, float dt)
         {
             float next = Mathf.MoveTowards(Capsule.height, low ? Low : Tall, dt*2.75f);
             if (next > Capsule.height && Physics.CheckCapsule(Body.position+Vector3.up*(Capsule.height-Radius),
-                Body.position+Vector3.up*(next-Radius),Radius,1,QueryTriggerInteraction.Ignore))
+                Body.position+Vector3.up*(next-Radius),Radius-Capsule.skinWidth-.002f,1,QueryTriggerInteraction.Ignore))
                 next = Capsule.height;
             if (!Mathf.Approximately(next,Capsule.height))
             {
@@ -53,7 +59,9 @@ namespace Holloway
             Vector3 delta = Body.position-before;
             delta.y = 0;
             Velocity = delta/dt;
-            if (Speed < .035f) Velocity = Vector3.zero;
+            // Reject sub-millimetre side contacts and recovery spikes near corners.
+            Velocity = Vector3.ClampMagnitude(Velocity,motion.magnitude);
+            if (Speed < .065f) Velocity = Vector3.zero;
             // Remove stored motion into the wall, but keep actual sliding momentum.
             if ((flags & CollisionFlags.Sides) != 0) motion = Vector3.ClampMagnitude(Velocity,target);
             bool effort = running && Speed > 2.15f;
