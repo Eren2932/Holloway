@@ -5,34 +5,14 @@ namespace Holloway
 {
     public static class StoryProps
     {
-        public static void Place(Transform site, Transform bench, SurfaceLibrary m, SoundBank bank,
+        public static Material Place(Transform site, SurfaceLibrary m, SoundBank bank,
             Chapter state, ChapterItem[] slots)
         {
-            var paper = new Material(m.Wall) { color = new Color(1.52f,1.46f,1.31f) };
-            paper.SetColor("_Glow",new Color(.13f,.115f,.087f));
             var brass = new Material(m.Ochre);
             brass.SetColor("_Glow",new Color(.33f,.19f,.035f));
-            for (int i=0;i<3;i++)
-            {
-                var sheet = Node(bench,"Paper "+(i+1),new Vector3(-.70f+i*.395f,.875f,i == 2 ? .16f : .088f),i == 1 ? -7 : 5);
-                Box(sheet,"Folded sheet",Vector3.zero,new Vector3(.268f,.01f,.34f),paper);
-                Box(sheet,"Registry",new Vector3(-.049f,.006f,.124f),new Vector3(.124f,.002f,.022f),i==1?m.Rust:m.Trim);
-                for (int line=0;line<9;line++)
-                {
-                    float len = .214f-.017f*((line+i*2)%4);
-                    Box(sheet,"Ink",new Vector3(-.105f+len*.5f,.006f,.077f-line*.022f),new Vector3(len,.002f,.006f),m.Trim);
-                }
-                Box(sheet,"Stamp",new Vector3(.07f,.006f,-.128f),new Vector3(.067f,.002f,.03f),m.Rust);
-                slots[i] = ChapterItem.Bind(sheet,state,(Item)i,new Vector3(.32f,.05f,.375f),bank);
-            }
-            var key = Node(bench,"Brass key",new Vector3(-.1f,.886f,-.242f),-9);
-            Box(key,"Tag",new Vector3(-.081f,0,0),new Vector3(.095f,.013f,.077f),brass);
-            Tube(key,"Bow",new Vector3(-.034f,.005f,0),.038f,.015f,Vector3.zero,m.Rust);
-            Tube(key,"Slot",new Vector3(-.038f,.013f,0),.016f,.003f,Vector3.zero,m.Trim);
-            Box(key,"Shaft",new Vector3(.05f,0,0),new Vector3(.149f,.021f,.018f),brass);
-            for (int i=0;i<2;i++) Box(key,"Bit",new Vector3(.083f+i*.032f,0,-.017f),new Vector3(.017f,.018f,.038f),brass);
-            slots[3] = ChapterItem.Bind(key,state,Item.Key,new Vector3(.36f,.095f,.214f),bank);
-
+            PaperModel.Place(site,state,slots,bank,m,0,new Vector3(-1.5f,.875f,-2.85f),-8);
+            PaperModel.Place(site,state,slots,bank,m,1,new Vector3(-3.48f,.875f,5.97f),11);
+            PaperModel.Place(site,state,slots,bank,m,2,new Vector3(5.4f,.875f,5.52f),-5);
             var lamp = new Material(m.Bulb);
             lamp.SetColor("_Glow",new Color(.84f,.115f,.018f));
             var box = Node(site,"Emergency supply",new Vector3(-5.75f,1.42f,5.82f),90);
@@ -51,7 +31,8 @@ namespace Holloway
             Box(lever,"Stem",new Vector3(0,0,.095f),new Vector3(.049f,.048f,.19f),m.Rust);
             Box(lever,"Grip",new Vector3(0,0,.19f),new Vector3(.285f,.06f,.075f),brass);
             slots[4] = ChapterItem.Bind(control,state,Item.Breaker,new Vector3(.76f,1.13f,.32f),bank,lever,lamp);
-            // Shared material changes in place, including the statically batched threshold light.
+            // Supply LED is local. Interlock and recorder use the ready circuit.
+            lamp = new Material(lamp);
             Box(site,"Interlock",new Vector3(11.87f,2.48f,10),new Vector3(.09f,.085f,.54f),lamp);
             var lift = Node(site,"Freight lift",new Vector3(16.35f,0,10),-90);
             foreach (int side in new[]{-1,1})
@@ -68,6 +49,7 @@ namespace Holloway
             Box(log,"Play",new Vector3(0,-.18f,.095f),new Vector3(.13f,.064f,.06f),brass);
             slots[5] = ChapterItem.Bind(log,state,Item.Dispatch,new Vector3(.62f,.77f,.28f),bank);
             Markings.Place(site,m);
+            return lamp;
         }
     }
 }

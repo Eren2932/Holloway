@@ -5,7 +5,7 @@ namespace Holloway
 {
     public static class LightBake
     {
-        public static readonly Vector3 Bench = new Vector3(-1.1f,2.66f,-2.05f);
+        public static readonly Vector3 Bench = new Vector3(-1.94f,2.66f,-3.1f);
         public static readonly Vector3 Bay = new Vector3(0,2.66f,5.3f);
         public static readonly Vector3 End = new Vector3(7.85f,2.66f,10);
 
@@ -36,8 +36,21 @@ namespace Holloway
                 float patina = .78f+.36f*Mathf.PerlinNoise(18+point.x*.32f+point.y*.18f,23+point.z*.27f+point.y*.31f);
                 float local = .11f/(1+(.58f*(point-new Vector3(-5.45f,1.45f,5.82f)).sqrMagnitude));
                 if (point.x > 12) local += .24f/(1+.43f*(point-new Vector3(16,1.8f,10)).sqrMagnitude);
-                colors[i] = new Color((.096f+warm+local*.62f)*patina,(.11f+.79f*warm+local)*patina,
-                    (.127f+.56f*warm+local*.88f)*patina,cold*patina);
+                float red = .76f*Pool(new Vector3(2.76f,1.85f,-6.75f),point,n);
+                if (point.x<1.35f) red *= .03f;
+                if (point.x>2.96f && point.x<9.05f && point.z>1.9f && point.z<8.66f)
+                {
+                    local += .58f*Pool(new Vector3(5.5f,2.65f,5.55f),point,n);
+                    red += .78f*Pool(new Vector3(8.6f,2,4.1f),point,n);
+                    warm *= .08f;
+                }
+                if (point.z<0 && point.x>1.35f) warm *= .11f;
+                if (point.x< -1.35f && point.z>2) local += .27f*Pool(new Vector3(-3.5f,2,6),point,n);
+                // Contact falloff on the lower walls and the shadow bands cast by the ward screen.
+                if (Mathf.Abs(n.y)<.3f) patina*=.68f+.32f*Mathf.SmoothStep(0,1,point.y/.63f);
+                if (point.z< -3.16f && point.x>1.1f && point.x<1.6f) patina*=.74f;
+                colors[i] = new Color((.062f+warm+local*.62f+red)*patina,(.079f+.75f*warm+local+red*.23f)*patina,
+                    (.101f+.48f*warm+local*.88f+red*.08f)*patina,cold*patina);
             }
             mesh.colors32 = colors;
         }
@@ -51,9 +64,8 @@ namespace Holloway
             {
                 Paint(part);
                 var owner = part.GetComponentInParent<Interactable>();
-                var prop = owner as ChapterItem;
-                // Fixed paper and log meshes can batch: their input lives on the parent.
-                if (owner && (!prop || prop.Kind == Item.Key || prop.Kind == Item.Breaker))
+                // Moving sheets, doors and controls keep their original transforms.
+                if (owner)
                 {
                     part.sharedMesh.UploadMeshData(true);
                     continue;

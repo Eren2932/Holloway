@@ -4,6 +4,7 @@ Shader "Holloway/Mobile/Diffuse"
     {
         _MainTex ("Albedo", 2D) = "white" {}
         _Color ("Tint", Color) = (1,1,1,1)
+        _Reading ("Reading", Range(0,1)) = 0
         _Glow ("Emission", Color) = (0,0,0,0)
     }
     SubShader
@@ -21,7 +22,7 @@ Shader "Holloway/Mobile/Diffuse"
             half4 _Color, _Glow;
             float4 _TorchOrigin, _TorchAxis;
             half4 _TorchCone, _MistTint;
-            half _Ballast;
+            half _Ballast, _Reading;
             struct InputVertex {
                 float4 vertex : POSITION;
                 float3 normal : NORMAL;
@@ -45,6 +46,7 @@ Shader "Holloway/Mobile/Diffuse"
                 o.uv = v.uv;
                 // RGB: baked warm pools and fill. A: independent cold lamp visibility.
                 o.baseFog.rgb = v.color.rgb + half3(.60,.85,1.0) * (v.color.a * _Ballast);
+                o.baseFog.rgb = lerp(o.baseFog.rgb,half3(.78,.773,.75)*(.92h+.08h*abs(o.normal.y)),_Reading);
                 float3 viewRay = _WorldSpaceCameraPos.xyz - world;
                 o.baseFog.a = exp2(-dot(viewRay,viewRay)*_MistTint.a);
                 return o;
@@ -56,7 +58,7 @@ Shader "Holloway/Mobile/Diffuse"
                 half cone = saturate((-dot(dir,_TorchAxis.xyz) - _TorchCone.x) * _TorchCone.y);
                 cone = cone * cone * (3.0h - 2.0h * cone);
                 half rangeFade = saturate(1.0h - d2 * _TorchAxis.w);
-                half beam = cone * rangeFade * saturate(dot(i.normal,dir)) * _TorchOrigin.w / (1.45h + .115h*d2);
+                half beam = cone * rangeFade * saturate(dot(i.normal,dir)) * _TorchOrigin.w * (1-_Reading) / (1.45h + .115h*d2);
                 half3 diffuse = tex2D(_MainTex,i.uv).rgb * _Color.rgb;
                 half3 lit = diffuse * (i.baseFog.rgb + half3(1,.935,.81)*beam) + _Glow.rgb;
                 return half4(lerp(_MistTint.rgb,lit,i.baseFog.a),1);

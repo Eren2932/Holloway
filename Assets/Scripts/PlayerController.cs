@@ -18,7 +18,7 @@ namespace Holloway
 
         public PlayerController(Transform parent)
         {
-            Body = Parts.Node(parent,"Walker",new Vector3(-.92f,.025f,-3.95f));
+            Body = Parts.Node(parent,"Walker",new Vector3(-1.43f,.025f,-4.43f));
             Body.gameObject.layer = 2; // Ignore Raycast: never hit our own controller.
             Capsule = Body.gameObject.AddComponent<CharacterController>();
             Capsule.radius = Radius;
@@ -49,10 +49,10 @@ namespace Holloway
             }
             Crouched = low || Capsule.height < Tall-.02f;
             if (stamina >= 1.45f) exhausted = false;
-            bool running = rush && !Crouched && input.z > .25f && !exhausted;
-            float target = Crouched ? 1.17f : running ? 4.15f : 2.12f;
+            bool running = rush && !Crouched && input.z > .4f && !exhausted;
+            float target = Crouched ? 1.17f : running ? 4.65f : 2.12f;
             Vector3 desired = Body.TransformDirection(Vector3.ClampMagnitude(input,1))*target;
-            motion = Vector3.MoveTowards(motion,desired,dt*(input.sqrMagnitude > 0 ? 10f : 13.5f));
+            motion = Vector3.MoveTowards(motion,desired,dt*(input.sqrMagnitude > 0 ? (running ? 12f : 10f) : 16f));
             fall = Capsule.isGrounded ? -2 : Mathf.Max(-28,fall-19.62f*dt);
             var before = Body.position;
             CollisionFlags flags = Capsule.Move((motion+Vector3.up*fall)*dt);
@@ -67,7 +67,7 @@ namespace Holloway
             bool effort = running && Speed > 2.15f;
             stamina = Mathf.Clamp(stamina + dt*(effort ? -1f : .6f),0,3.4f);
             if (stamina <= 0) exhausted = true;
-            Sprint = Mathf.MoveTowards(Sprint,Mathf.InverseLerp(2.15f,4.15f,Speed),dt*4);
+            Sprint = Mathf.MoveTowards(Sprint,Mathf.InverseLerp(2.15f,4.65f,Speed),dt*4);
         }
     }
 }

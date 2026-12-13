@@ -6,7 +6,7 @@ namespace Holloway
     {
         const int Rate = 24000;
         const float Tau = Mathf.PI*2;
-        public readonly AudioClip Soft, Knock, Step, Click, Hinge, Latch, Lock, Drone, Buzz, Crackle;
+        public readonly AudioClip Paper, Breath, Soft, Knock, Step, Click, Hinge, Latch, Lock, Drone, Buzz, Crackle;
         delegate float Wave(float t, float noise, float low);
         readonly System.Random random = new System.Random(401);
 
@@ -32,6 +32,9 @@ namespace Holloway
 
         public SoundBank()
         {
+            Paper = Render("Fibre",.72f,(t,n,b) => (.39f*n+.6f*b)*
+                (.55f*Decay(Mathf.Abs(t-.12f),20)+Decay(Mathf.Abs(t-.32f),31)+.5f*Decay(Mathf.Abs(t-.5f),18)));
+            Breath = Render("Breath",1.15f,(t,n,b) => (.47f*b+.024f*n)*Mathf.Sin(2.73f*t)*(.78f+.2f*Tone(1.1f*t)));
             Step = Render("Heel and sole",.37f,(t,n,b) =>
                 (.46f*Tone(108*t-92*t*t)+b*1.8f)*Decay(t,29) +
                 (b*.9f+.09f*n)*Decay(Mathf.Abs(t-.083f),38));

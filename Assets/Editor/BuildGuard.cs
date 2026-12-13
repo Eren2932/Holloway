@@ -26,7 +26,8 @@ namespace Holloway.Editor
             if (!AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/HollowayDiffuse.shader"))
                 throw new BuildFailedException("Missing mobile diffuse shader");
             var signs = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Resources/Wayfinding.bytes");
-            if (!AssetDatabase.LoadAssetAtPath<Font>("Assets/Resources/ChapterFont.ttf") ||
+            var extra = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Resources/Stations.bytes");
+            if (!extra || extra.bytes.Length != 512*512*3 || !AssetDatabase.LoadAssetAtPath<Font>("Assets/Resources/ChapterFont.ttf") ||
                 !signs || signs.bytes.Length != 512*512*3)
                 throw new BuildFailedException("Missing Cyrillic font or invalid RGB sign atlas");
             VerifyChapter();
@@ -36,30 +37,29 @@ namespace Holloway.Editor
         static void VerifyChapter()
         {
             var state = new Chapter();
-            if (state.CanOpen(false) || state.CanOpen(true) || state.Objective(false) != Chapter.FirstTask)
-                throw new BuildFailedException("Invalid initial inventory or locks");
+            if (!state.CanOpen(false) || state.CanOpen(true) || state.Objective(false) != Chapter.FirstTask)
+                throw new BuildFailedException("Expected a free entrance and sealed airlock");
             for (int i=0;i<3;i++)
             {
                 state.Use((Item)i);
-                if (state.Page != i || string.IsNullOrEmpty(Chapter.Pages[i]))
-                    throw new BuildFailedException("Unreadable desk note: "+i);
+                var page = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Resources/Sheet"+i+".bytes");
+                if (state.Page != i || string.IsNullOrEmpty(Chapter.Pages[i]) || !page || page.bytes.Length != 384*512*3)
+                    throw new BuildFailedException("Missing note: "+i);
                 state.Close();
             }
-            state.Use(Item.Key);
-            state.Tick(.02f,1,-12,true);
-            if (!state.Entered || !state.CanOpen(false) || state.CanOpen(true))
-                throw new BuildFailedException("Key must unlock only the first door");
-            var earlyKey = new Chapter();
-            earlyKey.Use(Item.Key);
-            if (!earlyKey.CanOpen(false) || earlyKey.Objective(false) != Chapter.FirstTask)
-                throw new BuildFailedException("Invalid key-first pickup order");
-            earlyKey.Tick(.02f,1,-12,false);
-            if (earlyKey.Objective(false) != state.Objective(true))
-                throw new BuildFailedException("Missed torch must not block the level");
-            state.Use(Item.Breaker);
-            state.Tick(.02f,10,2,true);
-            if (!state.CanOpen(true) || !state.Beyond || state.Complete)
-                throw new BuildFailedException("Airlock progression failed");
+            if (!AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/Focus.shader"))
+                throw new BuildFailedException("Missing reading shader");
+            foreach (bool reverse in new[]{false,true})
+            {
+                state = new Chapter();
+                state.Tick(.02f,1,-12,!reverse);
+                state.Use(reverse ? Item.Line : Item.Breaker);
+                if (!state.Entered || state.CanOpen(true)) throw new BuildFailedException("Partial bypass");
+                state.Use(reverse ? Item.Breaker : Item.Line);
+                state.Tick(.02f,10,2,true);
+                if (!state.CanOpen(true) || !state.Beyond || state.Complete)
+                    throw new BuildFailedException("Airlock progression failed");
+            }
             state.Use(Item.Dispatch);
             if (!state.Complete || state.Objective(true) != Chapter.Ending || !state.Reading)
                 throw new BuildFailedException("Missing lift journal");

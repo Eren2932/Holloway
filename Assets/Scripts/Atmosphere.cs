@@ -21,8 +21,8 @@ namespace Holloway
             RenderSettings.reflectionIntensity = .06f;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogDensity = .067f;
-            RenderSettings.fogColor = new Color(.057f,.077f,.082f);
+            RenderSettings.fogDensity = .078f;
+            RenderSettings.fogColor = new Color(.033f,.049f,.06f);
             var mist = RenderSettings.fogColor;
             mist.a = RenderSettings.fogDensity*RenderSettings.fogDensity*1.442695f;
             Shader.SetGlobalColor("_MistTint",mist);
@@ -40,6 +40,7 @@ namespace Holloway
             audio.Source(level,false,audio.Drone,.125f);
             Fixture(level,m,LightBake.Bench,new Color(1,.71f,.46f),false);
             Fixture(level,m,LightBake.Bay,Cold,true);
+            Fixture(level,m,new Vector3(5.5f,2.65f,5.55f),new Color(.52f,.82f,.79f),false);
             Fixture(level,m,LightBake.End,new Color(1,.68f,.42f),false);
         }
 

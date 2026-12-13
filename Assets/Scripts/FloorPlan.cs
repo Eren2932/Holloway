@@ -10,7 +10,8 @@ namespace Holloway
         public readonly List<DoorInteractable> Doors = new List<DoorInteractable>();
         public DoorInteractable Entrance { get; private set; }
         public DoorInteractable Airlock { get; private set; }
-        public readonly Transform Bench;
+        public readonly Transform Shelf;
+        public readonly Material Indicator;
         public readonly ChapterItem[] Items = new ChapterItem[6];
         readonly Chapter chapter;
         readonly Transform root;
@@ -26,32 +27,44 @@ namespace Holloway
             player = p;
             audio = sound;
             // One floor collider across the entire plan: no controller bumps on room seams.
-            Box(root,"Subfloor",new Vector3(5,-.1f,3),new Vector3(25,.2f,19),m.Floor,true);
-            Box(root,"Soffit",new Vector3(5,3.1f,3),new Vector3(25,.2f,19),m.Ceiling,true);
-            Wall(-2.8f,-5,2.8f,-5);
-            Wall(-2.8f,-5,-2.8f,0);
-            Wall(2.8f,-5,2.8f,0);
-            Wall(-2.8f,0,-.7f,0);
-            Wall(.7f,0,2.8f,0);
+            Box(root,"Subfloor",new Vector3(5,-.1f,2),new Vector3(25,.2f,21),m.Floor,true);
+            Box(root,"Soffit",new Vector3(5,3.1f,2),new Vector3(25,.2f,21),m.Ceiling,true);
+            Wall(-4.5f,-7,4,-7);
+            Wall(-4.5f,-7,-4.5f,0);
+            Wall(4,-7,4,0);
+            Wall(-4.5f,0,-.7f,0);
+            Wall(.7f,0,4,0);
             Portal(0,0,0,false);
             Wall(-1.35f,0,-1.35f,4.3f);
             Wall(-1.35f,5.7f,-1.35f,11.35f);
-            Wall(1.35f,0,1.35f,8.65f);
+            Wall(1.35f,0,1.35f,3);
+            Wall(1.35f,4.6f,1.35f,8.65f);
+            Wall(1.35f,3,3,3);
+            Wall(1.35f,4.6f,3,4.6f);
+            Wall(3,2,3,3);
+            Wall(3,4.6f,3,8.65f);
+            Wall(3,2,9,2);
+            Wall(9,2,9,8.65f);
+            Box(root,"Switch room lintel",new Vector3(1.35f,2.65f,3.8f),new Vector3(.19f,.7f,1.6f),m.Trim,true);
+            Box(root,"Return lintel",new Vector3(7.4f,2.65f,8.65f),new Vector3(1.6f,.7f,.19f),m.Trim,true);
             // Open service bay. Only the start and terminal thresholds have leaves.
             Box(root,"Bay header",new Vector3(-1.35f,2.69f,5),new Vector3(.18f,.62f,1.4f),m.Wall,true);
             Wall(-5.95f,2.5f,-1.35f,2.5f);
             Wall(-5.95f,7.5f,-1.35f,7.5f);
             Wall(-5.95f,2.5f,-5.95f,7.5f);
             Wall(-1.35f,11.35f,12,11.35f);
-            Wall(1.35f,8.65f,12,8.65f);
+            Wall(1.35f,8.65f,6.6f,8.65f);
+            Wall(8.2f,8.65f,12,8.65f);
             Wall(12,8.65f,12,9.3f);
             Wall(12,10.7f,12,11.35f);
             Portal(12,10,90,true);
             Wall(12,8.65f,16.55f,8.65f);
             Wall(12,11.35f,16.55f,11.35f);
             Wall(16.55f,8.65f,16.55f,11.35f);
-            Bench = ServiceDetails.Dress(root,m);
-            StoryProps.Place(root,Bench,m,audio,chapter,Items);
+            ServiceDetails.Dress(root,m);
+            Shelf = Ward.Build(root,m);
+            SwitchRoom.Build(root,m,audio,chapter,Items);
+            Indicator = StoryProps.Place(root,m,audio,chapter,Items);
         }
 
         void Wall(float x1, float z1, float x2, float z2)

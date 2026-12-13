@@ -5,15 +5,8 @@ namespace Holloway
 {
     public static class ServiceDetails
     {
-        public static Transform Dress(Transform root, SurfaceLibrary m)
+        public static void Dress(Transform root, SurfaceLibrary m)
         {
-            var bench = Node(root,"Inspection bench",new Vector3(-1.39f,0,-2.39f));
-            Box(bench,"Top",new Vector3(0,.83f,0),new Vector3(1.94f,.08f,.8f),m.Door,true);
-            foreach (int x in new[]{-1,1})
-            foreach (int z in new[]{-1,1})
-                Box(bench,"Angle steel",new Vector3(.86f*x,.4f,.31f*z),new Vector3(.065f,.8f,.065f),m.Rust,true);
-            Box(bench,"Apron",new Vector3(0,.724f,0),new Vector3(1.8f,.14f,.7f),m.Trim);
-            Rack(root,m,new Vector3(2.29f,0,-2.5f),-90);
             Rack(root,m,new Vector3(-5.4f,0,4.33f),90);
             Rack(root,m,new Vector3(-3.4f,0,7),180);
             Ducts(root,m,new Vector3(0,0,.15f),0,10.9f);
@@ -34,7 +27,7 @@ namespace Holloway
             Box(drain,"Sump",Vector3.zero,new Vector3(.46f,.005f,.46f),m.Trim);
             for (int i=-5;i<=5;i++)
                 Box(drain,"Slat",new Vector3(.04f*i,.006f,0),new Vector3(.017f,.009f,.435f),m.Rust);
-            return bench;
+
         }
 
         static void Grille(Transform root, SurfaceLibrary m, Vector3 pos, float yaw)
@@ -62,7 +55,7 @@ namespace Holloway
             }
         }
 
-        static void Rack(Transform root, SurfaceLibrary m, Vector3 pos, float yaw)
+        public static void Rack(Transform root, SurfaceLibrary m, Vector3 pos, float yaw)
         {
             var t = Node(root,"Stores",pos,yaw);
             // One smooth collision hull: do not catch the controller on shelf corners.

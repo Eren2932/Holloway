@@ -14,14 +14,14 @@ namespace Holloway
         Vector3 origin;
         Quaternion initial, lag;
         float equip, flicker;
-        bool triggered, lit = true;
+        bool triggered, lit;
         public bool Owned { get; private set; }
         public bool Lit => lit;
         public override string Prompt => "Взять фонарик";
 
         public static FlashlightController Create(Transform bench, CameraRig rig, SurfaceLibrary m, SoundBank sound)
         {
-            var body = Parts.Node(bench,"Inspection torch",new Vector3(.47f,.931f,0),71);
+            var body = Parts.Node(bench,"Inspection torch",new Vector3(-.12f,.931f,-.103f),109);
             var f = body.gameObject.AddComponent<FlashlightController>();
             f.rig = rig;
             f.hand = Parts.Node(rig.Eye,"Wrist",Vector3.zero);
@@ -31,6 +31,9 @@ namespace Holloway
             Parts.Tube(body,"End cap",new Vector3(0,0,-.13f),.058f,.04f,axis,m.Rust);
             for (int i=0; i<7; ++i)
                 Parts.Tube(body,"Rib",new Vector3(0,0,-.097f+.02f*i),.041f,.007f,axis,m.Rust);
+            var tape = new Material(m.Ochre);
+            tape.SetColor("_Glow",new Color(.18f,.119f,.042f));
+            Parts.Tube(body,"Safety tape",new Vector3(0,0,.075f),.062f,.02f,axis,tape);
             Parts.Tube(body,"Switch",new Vector3(0,.041f,.038f),.015f,.014f,Vector3.zero,m.Ochre);
             f.lens = Parts.Tube(body,"Lens",new Vector3(0,0,.154f),.052f,.006f,axis,m.Lens).GetComponent<Renderer>();
             f.pickup = body.gameObject.AddComponent<BoxCollider>();
@@ -41,9 +44,10 @@ namespace Holloway
             f.beam.type = LightType.Spot;
             f.beam.intensity = 1.1f;
             f.beam.range = 6;
-            f.beam.spotAngle = 57;
-            f.beam.innerSpotAngle = 28;
+            f.beam.spotAngle = 48;
+            f.beam.innerSpotAngle = 22;
             f.beam.shadows = LightShadows.None;
+            f.lens.enabled = f.beam.enabled = false;
             f.PublishBeam();
             f.button = sound.Source(rig.Eye,false);
             f.click = sound.Click;
@@ -54,6 +58,7 @@ namespace Holloway
         {
             if (Owned) return;
             Owned = true;
+            lit = lens.enabled = beam.enabled = true;
             pickup.enabled = false;
             origin = transform.position;
             initial = transform.rotation;
@@ -112,7 +117,7 @@ namespace Holloway
             transform.rotation = Quaternion.Slerp(initial,hand.rotation,mix);
             float flutter = flicker>0 ? 1-.39f*Mathf.Pow(Mathf.Abs(Mathf.Sin(flicker*31)),6) : 1;
             beam.range = Mathf.Lerp(6,16,mix);
-            beam.intensity = Mathf.Lerp(1.1f,2.45f,mix)*flutter;
+            beam.intensity = Mathf.Lerp(1.1f,2.72f,mix)*flutter;
             PublishBeam();
         }
     }

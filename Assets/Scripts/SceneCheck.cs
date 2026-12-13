@@ -12,13 +12,20 @@ namespace Holloway
             var start = player.Body.position + Vector3.up*player.EyeHeight;
             if (Physics.CheckCapsule(player.Body.position+Vector3.up*.39f,player.Body.position+Vector3.up*1.51f,
                 player.Capsule.radius,1,QueryTriggerInteraction.Ignore)) Debug.LogError("[Holloway] Spawn obstructed");
-            Probe(torch,start);
+            if (torch.Owned || torch.Lit || floor.Entrance.Locked || floor.Entrance.Angle>=0 || !floor.Airlock.Locked)
+                Debug.LogError("[Holloway] Unexpected starting state");
+            if ((torch.transform.position-start).sqrMagnitude <= 2.2f*2.2f)
+                Debug.LogError("[Holloway] Torch reachable at spawn");
+            Probe(torch,new Vector3(2.76f,1.62f,-5));
             for (int i=0;i<floor.Items.Length;i++)
             {
                 var item = floor.Items[i];
                 if (!item || (int)item.Kind!=i) { Debug.LogError("[Holloway] Missing slot "+i); continue; }
                 var eye = start;
-                if (item.Kind == Item.Breaker) eye = new Vector3(-4.25f,1.62f,5.72f);
+                if (item.Kind == Item.Evacuation) eye = new Vector3(-3.48f,1.62f,4.59f);
+                if (item.Kind == Item.Warning) eye = new Vector3(5.4f,1.62f,4.15f);
+                if (item.Kind == Item.Line) eye = new Vector3(7.1f,1.62f,4.1f);
+                if (item.Kind == Item.Breaker) eye = new Vector3(-4.62f,1.62f,5.72f);
                 if (item.Kind == Item.Dispatch) eye = new Vector3(14.7f,1.62f,10);
                 Probe(item,eye);
             }

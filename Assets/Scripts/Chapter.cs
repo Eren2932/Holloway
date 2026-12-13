@@ -1,26 +1,25 @@
 namespace Holloway
 {
-    public enum Item { Evacuation, Warning, Memo, Key, Breaker, Dispatch }
+    public enum Item { Memo, Evacuation, Warning, Line, Breaker, Dispatch }
 
-    // Pure state: neither the order of pickups nor closing a door can undo progress.
     public sealed class Chapter
     {
-        public const string FirstTask = "Найди фонарик";
-        public const string MissingKey = "Заперто. Нужен ключ";
-        public const string NoPower = "Нет питания. Щиток в подсобке слева от входа в коридор.";
-        public const string Ending = "Конец главы 1   /   Третий стук";
+        public const string FirstTask = "Найди фонарик в лазарете";
+        public const string Ending = "Глава I    /    Третий стук";
         public static readonly string[] Titles = {
-            "01   /   Приказ об эвакуации", "02   /   Оборот схемы питания", "03   /   Записка Миши",
-            "Взять ключ от крыла", "Подать питание на шлюз", "Открыть журнал лифта"
+            "Записка Аои", "Приказ об эвакуации", "Журнал дежурного",
+            "Перевести линию на резерв", "Подать питание", "Проверить журнал лифта"
         };
         public static readonly string[] Pages = {
-            "02:14. В крыле Б погас свет. Из нижней насосной поступили два вызова. Второй пришёл уже после того, как мы сняли линию.\n\nВсей смене покинуть «Нур» через грузовой лифт. Двери крыла закрыть.",
-            "В темноте из труб стучат два раза. Не отвечай. Я ответил, и третий удар раздался у меня за спиной.\n\nВозьми фонарь. Щиток в подсобке слева, рядом со стеллажом. Подними рычаг, и шлюз за поворотом откроется вручную.",
-            "Лёша, ты опять оставил ключ в двери. Я оставил его на ближнем краю стола. Ищи жёлтую бирку.\n\nСвой пропуск № 17 не потеряй. Лифт пишет в журнал каждого, кто вышел на поверхность.",
+            "Рэн, я оставила дверь приоткрытой. Не хлопай. Здесь даже шёпот слышно в трубах.\n\nТвой фонарь на полке за ширмой, под красной лампой.\n\nАои Мори",
+            "02:14   /   Крыло Б\n\nНасосная затоплена. Персоналу подняться на грузовом лифте.\n\nДля запуска шлюза нужны питание из щитовой и резервная линия из диспетчерской.\n\nНачальник смены Сато",
+            "02:17   /   Кэнто Сато\n\nЯ отключил насосную от сети. Через минуту оттуда позвонил Куросава. Спросил, где Аои.\n\nА ведь я сам отнёс его в лазарет. Он так и не пришёл в себя.",
             null, null,
-            "02:19   /   Пропуск № 17. Алексей Воронцов. Выход на поверхность подтверждён.\n02:26   /   Тот же пропуск. Вызов с уровня -2.\n\nЯ достал пропуск из кармана. Семнадцать. Из динамика донёсся мой голос: «Лёша, только не спускайся сюда»."
+            "02:19   /   Рэн Куросава, пропуск 17. Выход на поверхность.\n02:26   /   Пропуск 17. Вызов с уровня -2.\n\nШум на линии. Потом мой голос: «Аои, если увидишь меня наверху, не открывай дверь»."
         };
-        public bool HasKey { get; private set; }
+        public bool Routed { get; private set; }
+        public bool Ready => Power && Routed;
+        public string Blocked => Power ? "Нужно перевести линию на резерв." : "Нет питания. Где здесь щитовая?";
         public bool Power { get; private set; }
         public bool Entered { get; private set; }
         public bool Beyond { get; private set; }
@@ -39,12 +38,12 @@ namespace Holloway
         public void Tick(float dt, float entranceDepth, float airlockDepth, bool torch)
         {
             if (Remaining > 0) Remaining -= dt;
-            if (!Entered && HasKey && entranceDepth > .32f)
+            if (!Entered && entranceDepth > .32f)
             {
                 Entered = true;
-                if (!torch) Tell("Я оставил фонарик на столе.");
+                if (!torch) Tell("Без света далеко не уйду. Фонарь остался в лазарете.");
             }
-            if (Power && airlockDepth > .32f) Beyond = true;
+            if (Ready && airlockDepth > .32f) Beyond = true;
         }
 
         public void Close() { Page = -1; }
@@ -53,30 +52,35 @@ namespace Holloway
             if (Reading) return;
             switch (item)
             {
-                case Item.Key:
-                    if (!HasKey) Tell("Ключ от крыла Б");
-                    HasKey = true;
+                case Item.Line:
+                    if (Routed) return;
+                    Routed = true;
+                    Tell(Power ? "Шлюз разблокирован. Слышу, как пошёл лифт." : "Резерв подключён. Осталось подать питание.",3);
                     break;
                 case Item.Breaker:
-                    if (!Power) Tell("Загорелась лампа шлюза. Теперь к повороту.",3);
+                    if (Power) return;
                     Power = true;
+                    Tell(Routed ? "Сработало. Теперь к шлюзу." : "Питание есть. Но линия молчит.",3);
                     break;
                 default:
-                    if (item == Item.Dispatch) Complete = true;
+                    if (item == Item.Dispatch)
+                    {
+                        if (!Beyond) return;
+                        Complete = true;
+                    }
                     Remaining = 0;
                     Page = (int)item;
                     break;
             }
         }
 
-        public bool CanOpen(bool terminal) => terminal ? Power : HasKey;
+        public bool CanOpen(bool terminal) => !terminal || Ready;
         public string Objective(bool torch)
         {
             if (Complete) return Ending;
-            if (!torch && !Entered) return FirstTask;
-            if (!HasKey) return "Найди ключ от крыла Б";
-            if (!Entered) return "Открой дверь и выйди в коридор";
-            if (!Power) return "Включи щиток в подсобке слева";
+            if (!Entered) return torch ? "Выйди из лазарета" : FirstTask;
+            if (!Power) return "Подай питание в щитовой";
+            if (!Routed) return "Включи резерв в диспетчерской";
             if (!Beyond) return "Пройди через шлюз за поворотом";
             return "Проверь журнал у лифта";
         }

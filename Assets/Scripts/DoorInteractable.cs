@@ -8,7 +8,11 @@ namespace Holloway
         SoundBank sound;
         AudioSource hinge, handle;
         PlayerController player;
-        bool terminal, wantsOpen, moving;
+        bool terminal, wantsOpen, moving, first;
+        float opening;
+        public bool Introducing { get; private set; }
+        public float Push => Introducing ? Mathf.Sin(Mathf.PI*opening/2.25f) : 0;
+
         Chapter chapter;
         float angle, angularSpeed, shake;
         public bool Locked => !chapter.CanOpen(terminal);
@@ -25,6 +29,12 @@ namespace Holloway
             d.sound = bank;
             d.terminal = terminal;
             d.chapter = chapter;
+            if (!terminal)
+            {
+                d.first = true;
+                d.angle = -14f;
+                pivot.localRotation = Quaternion.Euler(0,d.angle,0);
+            }
             d.hinge = bank.Source(Parts.Node(pivot,"Pin",new Vector3(0,1,0)),true);
             d.handle = bank.Source(Parts.Node(pivot,"Latch",new Vector3(1.02f,1,0)),true);
             Parts.Box(pivot,"Leaf",new Vector3(.6f,1.13f,0),new Vector3(Width,2.22f,.076f),m.Door,true);
@@ -53,9 +63,10 @@ namespace Holloway
 
         public override void Use()
         {
+            if (Introducing) return;
             if (Locked)
             {
-                chapter.Tell(terminal ? Chapter.NoPower : Chapter.MissingKey);
+                chapter.Tell(chapter.Blocked);
                 if (shake > 0) return;
                 handle.PlayOneShot(sound.Lock,.88f);
                 shake = .34f;
@@ -66,6 +77,14 @@ namespace Holloway
             wantsOpen = !wantsOpen;
             moving = true;
             hinge.Stop();
+            if (first)
+            {
+                first = false;
+                Introducing = true;
+                handle.PlayOneShot(sound.Latch,.37f);
+                hinge.pitch = .54f;
+                return;
+            }
             hinge.pitch = Random.Range(.91f,1.08f);
             hinge.PlayOneShot(sound.Hinge,.67f);
         }
@@ -90,7 +109,17 @@ namespace Holloway
             float goal = wantsOpen ? OpenAngle : 0;
             float next;
             bool rattling = shake > 0;
-            if (rattling)
+            if (Introducing)
+            {
+                float before = opening;
+                opening = Mathf.Min(2.25f,opening+dt);
+                if (before < .26f && opening >= .26f) hinge.PlayOneShot(sound.Hinge,.61f);
+                float press = Mathf.SmoothStep(0,1,opening/.27f)*(1-Mathf.SmoothStep(0,1,(opening-.55f)/.39f));
+                lever.localRotation = Quaternion.Euler(0,0,24*press);
+                float phase = Mathf.InverseLerp(.26f,2.25f,opening);
+                next = Mathf.SmoothStep(-14f,OpenAngle,phase);
+            }
+            else if (rattling)
             {
                 shake = Mathf.Max(0,shake-dt);
                 float t = .34f-shake;
@@ -98,7 +127,7 @@ namespace Holloway
                 next = -2.8f*Mathf.Sin(t*32)*Mathf.Exp(-t*4)*Mathf.Clamp01(shake/.09f);
             }
             else next = Mathf.SmoothDamp(angle,goal,ref angularSpeed,.245f,145,dt);
-            if (!rattling && Mathf.Abs(goal-next)<.09f) next = goal;
+            if (!Introducing && !rattling && Mathf.Abs(goal-next)<.09f) next = goal;
             int slices = Mathf.Max(1,Mathf.CeilToInt(Mathf.Abs(next-angle)*2));
             float start = angle;
             float r = player.Capsule.radius + player.Capsule.skinWidth + .013f;
@@ -110,6 +139,12 @@ namespace Holloway
                 if (clearance < r*r && clearance < previous)
                 {
                     angularSpeed = 0;
+                    // Never pin the user in a camera animation if physically blocked.
+                    if (Introducing)
+                    {
+                        Introducing=false;
+                        lever.localRotation=Quaternion.identity;
+                    }
                     if (rattling && shake <= 0) shake = .001f;
                     break;
                 }
@@ -121,6 +156,7 @@ namespace Holloway
             {
                 angularSpeed = 0;
                 moving = false;
+                Introducing = false;
                 handle.PlayOneShot(sound.Latch,wantsOpen ? .24f : .67f);
             }
         }

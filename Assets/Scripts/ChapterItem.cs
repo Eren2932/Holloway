@@ -25,7 +25,7 @@ namespace Holloway
             item.target.size = size;
             item.target.isTrigger = true; // sight only: no physics lip on the desk or panel
             item.source = sound.Source(node,true);
-            item.effect = kind == Item.Breaker ? sound.Latch : sound.Click;
+            item.effect = lever ? sound.Latch : kind == Item.Dispatch ? sound.Click : sound.Paper;
             return item;
         }
 
@@ -33,18 +33,13 @@ namespace Holloway
         {
             if (chapter.Reading || !target.enabled) return;
             chapter.Use(Kind);
-            if (Kind == Item.Key)
-            {
-                target.enabled = false;
-                foreach (var surface in GetComponentsInChildren<Renderer>()) surface.enabled = false;
-            }
-            else if (Kind == Item.Breaker)
+            if (Kind == Item.Breaker || Kind == Item.Line)
             {
                 target.enabled = false;
                 lever.localRotation = Quaternion.Euler(-38,0,0);
                 lamp.SetColor("_Glow",new Color(.11f,.84f,.49f));
             }
-            source.PlayOneShot(effect,Kind == Item.Breaker ? .77f : .29f);
+            source.PlayOneShot(effect,lever ? .77f : .42f);
         }
     }
 }
