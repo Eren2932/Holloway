@@ -1,4 +1,4 @@
-name: Holloway - legacy ALF request (not required for Personal)
+name: Holloway - generate ALF directly
 on:
   workflow_dispatch:
 permissions:
@@ -8,17 +8,15 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Request legacy ALF
-        id: request
-        uses: game-ci/unity-request-activation-file@v2
-        with:
-          unityVersion: 2022.3.62f3
+      - name: Generate ALF via Unity Docker
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work \
+            unityci/editor:ubuntu-2022.3.62f3-android-3 \
+            bash -c "xvfb-run --auto-servernum --server-args='-screen 0 640x480x24' unity-editor -batchmode -nographics -logFile /dev/stdout -createManualActivationFile || true; chmod 644 *.alf || true"
+          ls -la *.alf
       - uses: actions/upload-artifact@v4
         with:
           name: Holloway-activation-request
-          path: '**/*.alf'
+          path: '*.alf'
           retention-days: 1
           if-no-files-found: error
