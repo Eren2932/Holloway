@@ -1,0 +1,70 @@
+using System.Collections.Generic;
+using UnityEngine;
+using static Holloway.Parts;
+
+namespace Holloway
+{
+    // Coordinates are measured from the threshold. The corridor turns east at z=10.
+    public sealed class FloorPlan
+    {
+        public readonly List<DoorInteractable> Doors = new List<DoorInteractable>();
+        readonly Transform root;
+        readonly SurfaceLibrary m;
+        readonly PlayerController player;
+        readonly SoundBank audio;
+
+        public FloorPlan(Transform root, SurfaceLibrary materials, PlayerController p, SoundBank sound)
+        {
+            this.root = root;
+            m = materials;
+            player = p;
+            audio = sound;
+            // One floor collider across the entire plan: no controller bumps on room seams.
+            Box(root,"Subfloor",new Vector3(3,-.1f,3),new Vector3(21,.2f,19),m.Floor,true);
+            Box(root,"Soffit",new Vector3(3,3.1f,3),new Vector3(21,.2f,19),m.Ceiling,true);
+            Wall(-2.8f,-5,2.8f,-5);
+            Wall(-2.8f,-5,-2.8f,0);
+            Wall(2.8f,-5,2.8f,0);
+            Wall(-2.8f,0,-.7f,0);
+            Wall(.7f,0,2.8f,0);
+            Portal(0,0,0,false);
+            Wall(-1.35f,0,-1.35f,4.3f);
+            Wall(-1.35f,5.7f,-1.35f,11.35f);
+            Wall(1.35f,0,1.35f,8.65f);
+            // Open service bay. Only the start and terminal thresholds have leaves.
+            Box(root,"Bay header",new Vector3(-1.35f,2.69f,5),new Vector3(.18f,.62f,1.4f),m.Wall,true);
+            Wall(-5.95f,2.5f,-1.35f,2.5f);
+            Wall(-5.95f,7.5f,-1.35f,7.5f);
+            Wall(-5.95f,2.5f,-5.95f,7.5f);
+            Wall(-1.35f,11.35f,12,11.35f);
+            Wall(1.35f,8.65f,12,8.65f);
+            Wall(12,8.65f,12,9.3f);
+            Wall(12,10.7f,12,11.35f);
+            Portal(12,10,90,true);
+            Box(root,"Sealed recess",new Vector3(12.32f,1.2f,10),new Vector3(.16f,2.4f,1.6f),m.Trim,true);
+            ServiceDetails.Dress(root,m);
+        }
+
+        void Wall(float x1, float z1, float x2, float z2)
+        {
+            float length = Mathf.Abs(x1-x2)+Mathf.Abs(z1-z2);
+            var t = Node(root,"Partition",new Vector3((x1+x2)*.5f,0,(z1+z2)*.5f),x1==x2?90:0);
+            Box(t,"Plaster",new Vector3(0,1.5f,0),new Vector3(length,3,.18f),m.Wall,true);
+            Box(t,"Scuffed dado",new Vector3(0,.54f,0),new Vector3(length,1.08f,.19f),m.Band);
+            Box(t,"Stripe",new Vector3(0,1.105f,0),new Vector3(length,.037f,.193f),m.Ochre);
+            Box(t,"Skirting",new Vector3(0,.073f,0),new Vector3(length,.146f,.213f),m.Trim);
+            for (float x=-length*.5f+1.8f; x<length*.5f-.2f; x+=2.2f)
+                Box(t,"Expansion joint",new Vector3(x,2.05f,0),new Vector3(.012f,1.85f,.184f),m.Ceiling);
+        }
+
+        void Portal(float x, float z, float yaw, bool locked)
+        {
+            var t = Node(root,locked?"Dead end":"Threshold",new Vector3(x,0,z),yaw);
+            Box(t,"Lintel",new Vector3(0,2.65f,0),new Vector3(1.4f,.7f,.18f),m.Wall,true);
+            Box(t,"Header",new Vector3(0,2.28f,0),new Vector3(1.42f,.064f,.237f),m.Trim,true);
+            foreach (int sign in new[]{-1,1})
+                Box(t,"Jamb",new Vector3(.66f*sign,1.14f,0),new Vector3(.095f,2.28f,.23f),m.Trim,true);
+            Doors.Add(DoorInteractable.Create(t,m,player,audio,locked));
+        }
+    }
+}

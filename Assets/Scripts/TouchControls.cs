@@ -1,0 +1,106 @@
+using UnityEngine;
+
+namespace Holloway
+{
+    public sealed class TouchControls
+    {
+        public Vector3 Movement { get; private set; }
+        public Vector2 Swipe { get; private set; }
+        public bool Run { get; private set; }
+        public bool Low { get; private set; }
+        public bool Interact { get; private set; }
+        public bool ToggleLight { get; private set; }
+        public bool Resume { get; private set; }
+        public bool Quit { get; private set; }
+        public Vector2 UseAt, TorchAt, RunAt, LowAt, ResumeAt, QuitAt;
+        public float Radius { get; private set; }
+        Rect safe;
+        int moveId = -1, viewId = -1;
+        Vector2 anchor;
+
+        public void Clear()
+        {
+            moveId = viewId = -1;
+            Movement = Vector3.zero;
+            Swipe = Vector2.zero;
+            Run = Low = Interact = ToggleLight = Resume = Quit = false;
+        }
+
+        public void Layout()
+        {
+            var rect = Screen.safeArea;
+            if (rect.height<1 || rect.width<1) rect = new Rect(0,0,Screen.width,Screen.height);
+            if (rect == safe) return;
+            Clear();
+            safe = rect;
+            Radius = Mathf.Min(safe.height*.069f,safe.width*.054f);
+            var corner = new Vector2(safe.xMax,safe.yMin);
+            UseAt = corner + new Vector2(-3.95f,4.36f)*Radius;
+            TorchAt = corner + new Vector2(-1.55f,6.62f)*Radius;
+            RunAt = corner + new Vector2(-4.2f,1.64f)*Radius;
+            LowAt = corner + new Vector2(-1.55f,1.64f)*Radius;
+            ResumeAt = safe.center + new Vector2(-2.1f,-.85f)*Radius;
+            QuitAt = safe.center + new Vector2(2.1f,-.85f)*Radius;
+        }
+
+        bool Hit(Vector2 p, Vector2 button) => (p-button).sqrMagnitude <= Radius*Radius*1.27f;
+
+        public void Read(bool paused, bool canUse, bool hasTorch)
+        {
+            Layout();
+            Interact = ToggleLight = Resume = Quit = false;
+            Swipe = Vector2.zero;
+            bool hasMove = false, hasView = false;
+            // Non-allocating equivalent of Input.touches. Ownership is assigned only at Began.
+            for (int i=0; i<Input.touchCount; i++)
+            {
+                Touch touch = Input.GetTouch(i);
+                int id = touch.fingerId;
+                Vector2 p = touch.position;
+                if (touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled)
+                {
+                    if (id == moveId) moveId = -1;
+                    if (id == viewId) viewId = -1;
+                    continue;
+                }
+                if (touch.phase == TouchPhase.Began)
+                {
+                    if (paused)
+                    {
+                        if (Hit(p,ResumeAt)) Resume = true;
+                        else if (Hit(p,QuitAt)) Quit = true;
+                        continue;
+                    }
+                    if (canUse && Hit(p,UseAt)) { Interact = true; continue; }
+                    if (hasTorch && Hit(p,TorchAt)) { ToggleLight = true; continue; }
+                    if (Hit(p,RunAt)) { Run = !Run; Low = false; continue; }
+                    if (Hit(p,LowAt)) { Low = !Low; Run = false; continue; }
+                    if (moveId < 0 && p.x < safe.xMin+safe.width/3 && p.y < safe.yMin+safe.height*.5f)
+                    {
+                        moveId = id;
+                        anchor = p;
+                    }
+                    else if (viewId < 0 && p.x >= Screen.width*.5f) viewId = id;
+                }
+                if (paused) continue;
+                if (id == moveId)
+                {
+                    hasMove = true;
+                    float reach = safe.height*.133f;
+                    Vector2 stick = Vector2.ClampMagnitude(p-anchor,reach);
+                    anchor = p-stick;
+                    float power = Mathf.InverseLerp(.085f,1,stick.magnitude/reach);
+                    Vector2 input = stick.normalized*power;
+                    Movement = new Vector3(input.x,0,input.y);
+                }
+                if (id == viewId)
+                {
+                    hasView = true;
+                    if (touch.phase == TouchPhase.Moved) Swipe += touch.deltaPosition/safe.height;
+                }
+            }
+            if (!hasMove || moveId<0) { moveId = -1; Movement = Vector3.zero; }
+            if (!hasView) viewId = -1;
+        }
+    }
+}
