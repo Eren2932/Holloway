@@ -1,0 +1,215 @@
+name: Holloway - Android APK
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: holloway-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  UNITY_VERSION: '2022.3.62f3'
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 85
+    outputs:
+      version: ${{ steps.unpack.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify upload and unpack the newest Holloway project by bundleVersion
+        id: unpack
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, re, stat, zipfile
+          from pathlib import Path
+          expected = os.environ['UNITY_VERSION']
+          # Accept Holloway_src.zip or Holloway_src-0.1.1.zip. Never silently fall back on a damaged upload.
+          candidates = []
+          for src in sorted(Path('.').iterdir()):
+              if not src.name.lower().startswith('holloway_src'):
+                  continue
+              if not re.fullmatch(r'Holloway_src(?:[._-]\d+\.\d+\.\d+)?\.zip', src.name, re.I) or not src.is_file() or src.is_symlink():
+                  raise SystemExit('Unexpected or incomplete source upload: ' + src.name)
+              if not zipfile.is_zipfile(src):
+                  raise SystemExit(f'{src} is not a complete zip. Please re-upload it.')
+              with zipfile.ZipFile(src) as z:
+                  infos = z.infolist()
+                  if len(infos)>40000 or sum(i.file_size for i in infos)>1024**3:
+                      raise SystemExit('Project exceeds extraction limits')
+                  names = set()
+                  for i in infos:
+                      path = pathlib.PurePosixPath(i.filename)
+                      if (not path.parts or path.is_absolute() or '..' in path.parts or ':' in i.filename
+                          or '\\' in i.filename or stat.S_ISLNK(i.external_attr >> 16)
+                          or str(path).casefold() in names or i.flag_bits & 1):
+                          raise SystemExit(f'Invalid or duplicate ZIP entry: {i.filename!r}')
+                      names.add(str(path).casefold())
+                  if z.testzip() is not None:
+                      raise SystemExit(f'CRC failure: {src}')
+                  marker = 'ProjectSettings/ProjectVersion.txt'
+                  roots = [n[:-len(marker)] for n in z.namelist() if n==marker or n.endswith('/'+marker)]
+                  if len(roots)!=1:
+                      raise SystemExit(f'{src}: expected one Unity project')
+                  prefix = roots[0]
+                  def text(name):
+                      return z.read(prefix+name).decode('utf-8-sig')
+                  ps = text('ProjectSettings/ProjectSettings.asset')
+                  v = re.search(r'(?m)^  bundleVersion: (\d+\.\d+\.\d+)\s*$', ps)
+                  if not v or not re.search(r'(?m)^  productName: Holloway\s*$',ps):
+                      raise SystemExit(f'{src}: missing Holloway product or numeric bundleVersion')
+                  print(f'{src}: Holloway {v[1]}')
+                  candidates.append((tuple(map(int,v[1].split('.'))),src,prefix))
+          if not candidates:
+              raise SystemExit('Upload Holloway_src.zip at the repository root, not the outer kit.')
+          candidates.sort()
+          version, src, prefix = candidates[-1]
+          if len(candidates)>1 and candidates[-2][0]==version:
+              raise SystemExit('Two projects have the same highest bundleVersion. Remove one.')
+          ver = '.'.join(map(str,version))
+          root = Path('_source')
+          root.mkdir()
+          with zipfile.ZipFile(src) as z:
+              for i in z.infolist():
+                  if not i.filename.startswith(prefix) or i.is_dir():
+                      continue
+                  rel = pathlib.PurePosixPath(i.filename[len(prefix):])
+                  if rel.parts[0] not in {'Assets','Packages','ProjectSettings'}:
+                      continue
+                  out = root / rel
+                  out.parent.mkdir(parents=True, exist_ok=True)
+                  out.write_bytes(z.read(i))
+          def read(name):
+              return (root/name).read_text(encoding='utf-8-sig')
+          def need(ok, msg):
+              if not ok: raise SystemExit(msg)
+          need(read(marker).splitlines()[0]=='m_EditorVersion: '+expected,'Unity version mismatch')
+          need(re.search(r'(?m)^  activeInputHandler: 0\s*$',read('ProjectSettings/ProjectSettings.asset')),'Expected classic input')
+          settings = read('ProjectSettings/ProjectSettings.asset')
+          for setting in ('Android: com.nur.holloway','AndroidTargetSdkVersion: 34','AndroidTargetArchitectures: 2','AndroidMinSdkVersion: 24'):
+              need(setting in [line.strip() for line in settings.splitlines()], 'Missing '+setting)
+          need('scriptingBackend:\n    Android: 1' in settings,'Expected IL2CPP')
+          need((root/'Assets/Resources/HollowayDiffuse.shader').is_file(),'Missing runtime shader')
+          deps = json.loads(read('Packages/manifest.json'))['dependencies']
+          need(not any(x.startswith(('com.unity.render-pipelines.', 'com.unity.inputsystem')) for x in deps),'Expected built-in pipeline and classic Input')
+          assets = root/'Assets'
+          ids = set()
+          for f in assets.rglob('*'):
+              if f.is_dir() or f.suffix in {'.cs','.unity','.shader'}:
+                  need(Path(str(f)+'.meta').is_file(),f'Missing .meta: {f}')
+              if f.suffix=='.meta':
+                  g = re.search(r'(?m)^guid: ([a-f0-9]{32})$',f.read_text())
+                  need(g and g[1] not in ids,f'Bad or duplicate GUID: {f}')
+                  ids.add(g[1])
+          main = 'Assets/Scenes/Main.unity'
+          need(list(assets.rglob('*.unity'))==[root/main],'Expected only Main.unity')
+          guid = re.search(r'(?m)^guid: (\w+)$',read(main+'.meta'))[1]
+          need('enabled: 1\n    path: '+main+'\n    guid: '+guid in read('ProjectSettings/EditorBuildSettings.asset'),'Main is not enabled or GUID mismatch')
+          need('RuntimeInitializeOnLoadMethod' in read('Assets/Scripts/GameBootstrapper.cs'),'No bootstrap')
+          sha = hashlib.sha256(src.read_bytes()).hexdigest()
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f: print('version='+ver,file=f)
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:
+              print(f'### Holloway {ver} / Unity {expected}\n`{src}` SHA256: `{sha}`\n\n{len(ids)} unique asset GUIDs.',file=f)
+          PY
+          echo '/_source/' >> .git/info/exclude
+          echo '/build/' >> .git/info/exclude
+      # A pull request gets structural checks only. Never import PR editor code with Unity secrets.
+      - name: Reserve space on the disposable runner for Unity and IL2CPP
+        if: github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h .
+          echo "OWNER=$(id -u):$(id -g)" >> "$GITHUB_ENV"
+      - name: Cache Unity Library
+        if: github.event_name != 'pull_request'
+        uses: actions/cache@v4
+        with:
+          path: _source/Library
+          key: Library-Android-arm64-${{ env.UNITY_VERSION }}-${{ hashFiles('_source/Packages/**', '_source/ProjectSettings/**') }}-${{ hashFiles('_source/Assets/**') }}
+          restore-keys: |
+            Library-Android-arm64-${{ env.UNITY_VERSION }}-${{ hashFiles('_source/Packages/**', '_source/ProjectSettings/**') }}-
+      - name: Build Holloway (Android ARM64 IL2CPP)
+        if: github.event_name != 'pull_request'
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: _source
+          unityVersion: ${{ env.UNITY_VERSION }}
+          customImage: unityci/editor:ubuntu-${{ env.UNITY_VERSION }}-android-3
+          targetPlatform: Android
+          androidExportType: androidPackage
+          androidTargetSdkVersion: AndroidApiLevel34
+          androidVersionCode: ${{ github.run_number }}
+          buildName: Holloway
+          buildsPath: build
+          versioning: Custom
+          version: ${{ steps.unpack.outputs.version }}
+          chownFilesTo: ${{ env.OWNER }}
+      - name: Validate APK signature, application ID, target API, native libraries and IL2CPP
+        if: github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s build/Android/Holloway.apk
+          mkdir -p dist
+          cp build/Android/Holloway.apk dist/Holloway.apk
+          cd dist
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          tools=$(find "$sdk/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$tools/apksigner" verify --verbose Holloway.apk
+          "$tools/aapt" dump badging Holloway.apk > badging.txt
+          grep -E '^(package:|sdkVersion:|targetSdkVersion:|native-code:)' badging.txt
+          grep -q "^package: name='com.nur.holloway' " badging.txt
+          grep -qx "targetSdkVersion:'34'" badging.txt
+          grep -q '^launchable-activity:' badging.txt
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile('Holloway.apk') as z:
+              if z.testzip() is not None: raise SystemExit('APK CRC failed')
+              libs = {n for n in z.namelist() if n.startswith('lib/') and n.endswith('.so')}
+              if {n.split('/')[1] for n in libs}!={'arm64-v8a'}: raise SystemExit('Expected arm64-v8a only')
+              for name in ('libunity.so','libil2cpp.so'):
+                  if 'lib/arm64-v8a/'+name not in libs: raise SystemExit('Missing '+name)
+          PY
+          sha256sum Holloway.apk > SHA256SUMS.txt
+          cat SHA256SUMS.txt >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload Android installer
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Holloway-Android-ARM64
+          path: |
+            dist/Holloway.apk
+            dist/SHA256SUMS.txt
+          compression-level: 0
+          if-no-files-found: error
+          overwrite: true
+  release:
+    if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Holloway-Android-ARM64
+      - name: Publish APK for direct phone download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          sha256sum -c SHA256SUMS.txt
+          gh release create "v${VERSION}-ci.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}" \
+            Holloway.apk SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --prerelease --title "Holloway ${VERSION} / Android ARM64 / #${GITHUB_RUN_NUMBER}" \
+            --notes 'Test APK. ARM64, Android 7.0+. Landscape. Swipe right side to look, move on lower left. System Back pauses.'

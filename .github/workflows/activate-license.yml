@@ -1,0 +1,26 @@
+name: Holloway - legacy ALF request (not required for Personal)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  request:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - name: Explain the supported license flow
+        run: |
+          echo '::warning::Deprecated GameCI action. An ALF is NOT a license. For Unity Personal use Unity Hub and https://game.ci/docs/github/activation/'
+          echo 'Personal: Unity Hub -> Licenses -> Add -> Get a free personal license. Set UNITY_LICENSE (ULF text), UNITY_EMAIL and UNITY_PASSWORD.' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Request legacy ALF (best effort)
+        id: request
+        uses: game-ci/unity-request-activation-file@v2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Holloway-activation-request
+          path: '**/*.alf'
+          retention-days: 1
+          if-no-files-found: error
