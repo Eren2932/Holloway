@@ -4,14 +4,13 @@ namespace Holloway
 {
     public sealed class ChapterHud
     {
-        const float End = 15.2f;
+        const float End = 7.4f;
         static readonly string[] Lines = {
-            "Холодно… Почему я на полу?",
-            "Лазарет. Аои притащила меня сюда?",
-            "Она просила не отвечать на стук.",
-            "Карман пуст. Куда делся фонарь?"
+            "Лазарет… Аои?",
+            "Три стука. Она просила не отвечать.",
+            "Где мой фонарь?"
         };
-        static readonly float[] Cuts = { .85f, 4.02f, 7.57f, 11.8f, End };
+        static readonly float[] Cuts = { .45f, 2.46f, 5.25f, End };
         readonly Font face = Resources.Load<Font>("ChapterFont");
         readonly Chapter state;
         readonly PaperReader reader;
@@ -39,7 +38,7 @@ namespace Holloway
             typeset=new string[Chapter.Pages.Length];
             for (int i=0; i<typeset.Length; i++) typeset[i]=Chapter.Pages[i];
             Accent(Item.Memo,"за ширмой, под красной лампой");
-            Accent(Item.Evacuation,"резервная линия");
+            Accent(Item.Evacuation,"Ключ оставляю рядом с приказом");
             Accent(Item.Warning,"позвонил Куросава");
             Accent(Item.Dispatch,"Вызов с уровня -2");
             shade=new Texture2D(64,32,TextureFormat.RGBA32,false) { wrapMode=TextureWrapMode.Clamp };
@@ -60,6 +59,7 @@ namespace Holloway
             float width=Mathf.Min(.438f*safe.width,610*u);
             float margin=Mathf.Max(25*u,(safe.width*.462f-width)*.56f);
             panel=new Rect(safe.xMax-margin-width,safe.center.y-267*u,width,534*u);
+            if (state.Page==(int)Item.Dispatch) panel.center=safe.center;
             close=new Rect(panel.xMax-72*u,panel.y-12*u,84*u,84*u);
             skip=new Rect(safe.xMax-231*u,safe.y+15*u,211*u,79*u);
         }
@@ -79,7 +79,7 @@ namespace Holloway
             Layout();
             if (Intro)
             {
-                if (Tapped(skip)) skipping=true;
+                if (Tapped(skip) || Input.GetKeyDown(KeyCode.Space)) skipping=true;
                 if (skipping)
                 {
                     skipTime+=dt;
@@ -95,11 +95,11 @@ namespace Holloway
             }
             if (state.Reading)
             {
-                if (Tapped(close)) reader.Close();
+                if (Tapped(close) || Input.GetKeyDown(KeyCode.E)) reader.Close();
                 reader.Tick(dt);
                 return;
             }
-            if (!owned && !state.Entered && !hinted && (search+=dt)>24)
+            if (!owned && !state.Entered && !hinted && (search+=dt)>14)
             {
                 hinted=true;
                 state.Tell("За ширмой что-то светится красным…",3);
@@ -150,9 +150,7 @@ namespace Holloway
 
         void IntroOverlay()
         {
-            float dark=1-Mathf.SmoothStep(0,1,elapsed/2.17f);
-            dark=Mathf.Max(dark,.89f*Mathf.SmoothStep(0,1,1-Mathf.Abs(elapsed-2.46f)/.32f));
-            dark=Mathf.Max(dark,.53f*Mathf.SmoothStep(0,1,1-Mathf.Abs(elapsed-8.54f)/.25f));
+            float dark=1-Mathf.SmoothStep(0,1,elapsed/1.24f);
             if (skipping) dark=Mathf.Max(skipTime<.21f ? dark : 0,Mathf.SmoothStep(0,1,1-Mathf.Abs(skipTime-.21f)/.25f));
             GUI.color=new Color(0,0,0,dark);
             GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture);
@@ -254,7 +252,7 @@ namespace Holloway
             Layout();
             Color saved=GUI.color;
             if (Intro) IntroOverlay();
-            else if (state.Reading) Transcript();
+            else if (state.Reading) { reader.Draw(safe); Transcript(); }
             else
             {
                 Objective();

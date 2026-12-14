@@ -22,17 +22,21 @@ namespace Holloway
             var vertices = new List<Vector3>(24);
             var uv = new List<Vector2>(24);
             var indices = new List<int>(36);
-            // Vary the origin per object, never per vertex (no cracks or broken grout).
+            // Stable per-piece UVs; never move grain when the door swings.
             Vector3 w = t.position;
-            var offset = new Vector2(w.x*.271f+w.z*.107f,w.y*.537f+w.x*.193f);
-            float density = name == "Subfloor" ? .25f : name == "Plaster" ? .22f :
-                name == "Scuffed dado" ? .31f : .43f;
+            float seed = Mathf.Repeat(w.x*.7548777f+w.z*.5698403f+w.y*.387f,1);
+            bool slab = name=="Subfloor" || name=="Soffit";
+            bool wall = name=="Plaster" || name=="Scuffed dado";
+            float density = wall ? .217f+.052f*seed : .48f+.18f*seed;
+            if (mat.name=="Oak") density=.44f+.047f*seed;
+            var offset = new Vector2(Mathf.Repeat(w.x*.31f+w.z*.19f,1),Mathf.Repeat(w.y*.67f+w.z*.43f+seed,1));
+            float grid = slab ? .4f : wall ? .54f : .82f;
             // A coarse grid only on broad faces keeps interpolated light pools smooth.
             for (int d=0;d<3;d++)
             for (int side=-1;side<=1;side+=2)
             {
                 int a=(d+1)%3, b=(d+2)%3;
-                int nx = Mathf.CeilToInt(size[a]/.82f), ny = Mathf.CeilToInt(size[b]/.82f);
+                int nx = Mathf.CeilToInt(size[a]/grid), ny = Mathf.CeilToInt(size[b]/grid);
                 int first = vertices.Count;
                 for (int y=0;y<=ny;y++)
                 for (int x=0;x<=nx;x++)
@@ -42,7 +46,15 @@ namespace Holloway
                     v[a] = side*(x/(float)nx-.5f)*size[a];
                     v[b] = (y/(float)ny-.5f)*size[b];
                     vertices.Add(v);
-                    uv.Add(offset + (d==0 ? new Vector2(v[b],v[a]) : new Vector2(v[a],v[b]))*density);
+                    Vector2 plane = d==0 ? new Vector2(v.z,v.y) : d==1 ? new Vector2(v.x,v.z) : new Vector2(v.x,v.y);
+                    Vector2 tex = offset+plane*density;
+                    if (slab && d==1)
+                        tex = new Vector2(v.x+w.x,v.z+w.z)*(name=="Subfloor" ? .125f : .1818f);
+                    else if (wall && d==2)
+                        tex = new Vector2(offset.x+v.x*side*density,offset.y+(w.y+v.y)*density);
+                    else if (name=="Leaf" && d==2)
+                        tex = new Vector2(.5f+v.x/size.x,.5f+v.y/size.y);
+                    uv.Add(tex);
                     if (x==nx || y==ny) continue;
                     int i = first+y*(nx+1)+x;
                     indices.Add(i); indices.Add(i+1); indices.Add(i+nx+1);
@@ -62,7 +74,7 @@ namespace Holloway
         {
             var t = Node(parent,name,pos);
             t.localRotation = Quaternion.Euler(angles);
-            const int sides = 8;
+            int sides = radius>=.15f ? 20 : radius>=.035f ? 12 : 8;
             var mesh = new Mesh { name = name };
             var verts = new Vector3[4*sides+2];
             var uv = new Vector2[verts.Length];
@@ -75,7 +87,7 @@ namespace Holloway
                 {
                     int n = i*2+j;
                     verts[n] = edge+Vector3.up*((j-.5f)*length);
-                    uv[n] = new Vector2(i/(float)sides,j*length*.5f);
+                    uv[n] = new Vector2(i/(float)sides, j*length*.61f+t.position.y*.33f);
                     if (i<sides)
                     {
                         int cap = n+2*(sides+1);

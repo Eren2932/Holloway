@@ -23,6 +23,16 @@ namespace Holloway
                     Tube(tank,"Rim",Vector3.up*(.025f+.293f*i),.339f,.038f,Vector3.zero,m.Rust);
                 Tube(tank,"Plug",new Vector3(.19f,.94f,.08f),.038f,.022f,Vector3.zero,m.Trim);
             }
+            // Rub marks are local to corners and trolley-height impacts, not part of a tiled image.
+            foreach (var strike in new[]{new Vector3(-1.244f,.33f,4.02f), new Vector3(-1.244f,.64f,5.97f),
+                new Vector3(1.244f,.27f,2.78f),new Vector3(1.244f,.52f,4.94f)})
+            {
+                var corner = Node(root,"Trolley scrape",strike,strike.x<0 ? 90 : -90);
+                for (int k=0;k<4;k++)
+                    Box(corner,"Wear",new Vector3(.049f*Mathf.Sin(k*3.5f),.021f*k,.002f),
+                        new Vector3(.119f+.088f*Mathf.Abs(Mathf.Sin(k*4)),.006f+.002f*k,.006f),k==1 ? m.Wall : m.Rust)
+                        .localRotation=Quaternion.Euler(0,0,4+k);
+            }
             var drain = Node(root,"Drain",new Vector3(.53f,.003f,6.75f));
             Box(drain,"Sump",Vector3.zero,new Vector3(.46f,.005f,.46f),m.Trim);
             for (int i=-5;i<=5;i++)

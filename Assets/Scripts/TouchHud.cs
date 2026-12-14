@@ -33,6 +33,11 @@ namespace Holloway
             }
             else
             {
+                if (c.Dragging)
+                {
+                    Blit(Icon.Dot,c.Origin,c.Reach,false,.15f);
+                    Blit(Icon.Dot,c.Thumb,.53f*r,true,.61f);
+                }
                 Blit(Icon.Dot,new Vector2(Screen.width,Screen.height)*.5f,r*(.038f+.046f*emphasis),showUse);
                 if (showUse) Blit(Icon.Use,c.UseAt,r,true);
                 if (owned) Blit(Icon.Lamp,c.TorchAt,r,lit);
@@ -42,9 +47,9 @@ namespace Holloway
             GUI.color = before;
         }
 
-        void Blit(Icon id, Vector2 center, float radius, bool active)
+        void Blit(Icon id, Vector2 center, float radius, bool active, float opacity=1)
         {
-            GUI.color = active ? new Color(1,.82f,.51f,.94f) : new Color(.92f,.96f,1,.61f);
+            GUI.color = active ? new Color(1,.82f,.51f,.94f*opacity) : new Color(.92f,.96f,1,.61f*opacity);
             GUI.DrawTexture(new Rect(center.x-radius,Screen.height-center.y-radius,2*radius,2*radius),icons[(int)id]);
         }
 

@@ -40,7 +40,7 @@ namespace Holloway
             player = new PlayerController(transform);
             rig = new CameraRig(player,audio);
             chapter = new Chapter();
-            reader = new PaperReader(rig.View,chapter);
+            reader = new PaperReader(chapter);
             storyHud = new ChapterHud(chapter,reader);
             floor = new FloorPlan(site,m,player,audio,chapter);
             air = new Atmosphere(site,m,audio);
@@ -103,35 +103,31 @@ namespace Holloway
                 if (!storyHud.Intro && !chapter.Reading) focus = Interactable.Trace(rig.View);
                 return;
             }
-            if (floor.Entrance.Introducing)
-            {
-                floor.Entrance.Tick(dt);
-                Physics.SyncTransforms();
-                rig.Pose(dt);
-                rig.Push(floor.Entrance.Push);
-                torch.Tick(dt,player.Body.position,false);
-                air.Tick(dt);
-                focus = Interactable.Trace(rig.View);
-                return;
-            }
             input.Read(false,focus!=null,torch.Owned);
-            rig.Look(input.Swipe,dt);
-            player.Move(input.Movement,input.Low,input.Run,dt);
-            rig.Pose(dt);
+            // Act on the target the player actually saw, before turning or advancing this frame.
             if (input.Interact && focus!=null && Interactable.Trace(rig.View)==focus)
             {
                 focus.Use();
-                if (chapter.Reading || floor.Entrance.Introducing)
+                if (chapter.Reading)
                 {
                     input.ReleaseFingers();
                     rig.StopLook();
                     player.Stop();
-                    if (chapter.Reading) reader.Begin(focus,torch);
+                    reader.Begin(focus);
                     return;
                 }
             }
-            foreach (var door in floor.Doors) door.Tick(dt);
-            Physics.SyncTransforms();
+            rig.Look(input.Swipe,dt);
+            player.Move(input.Movement,input.Low,input.Run,dt);
+            rig.Pose(dt);
+            bool changed = false;
+            foreach (var door in floor.Doors)
+            {
+                float angle = door.Angle;
+                door.Tick(dt);
+                changed |= angle!=door.Angle;
+            }
+            if (changed) Physics.SyncTransforms();
             var feet = player.Body.position;
             torch.Tick(dt,feet,input.ToggleLight);
             air.Tick(dt);
@@ -150,7 +146,6 @@ namespace Holloway
         void OnGUI()
         {
             if (hud == null || Event.current.type != EventType.Repaint) return;
-            if (!paused && floor.Entrance.Introducing) return;
             if (paused || (!storyHud.Intro && !chapter.Reading))
                 hud.Draw(input,paused,focus!=null,torch.Owned,torch.Lit);
             if (!paused) storyHud.Draw(focus);
@@ -158,7 +153,6 @@ namespace Holloway
 
         void OnDestroy()
         {
-            if (reader!=null) reader.Release();
             Time.timeScale = 1;
             AudioListener.pause = false;
         }

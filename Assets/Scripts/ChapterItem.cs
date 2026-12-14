@@ -12,6 +12,17 @@ namespace Holloway
         BoxCollider target;
         Transform lever;
         Material lamp;
+        bool switching;
+        float travel;
+        Quaternion initial;
+
+        void Update()
+        {
+            if (!switching || chapter.Reading) return;
+            travel = Mathf.Min(1,travel+Time.deltaTime*3.7f);
+            lever.localRotation = Quaternion.Slerp(initial,Quaternion.Euler(-38,0,0),Mathf.SmoothStep(0,1,travel));
+            if (travel>=1) switching=false;
+        }
 
         public static ChapterItem Bind(Transform node, Chapter state, Item kind, Vector3 size,
             SoundBank sound, Transform lever = null, Material lamp = null)
@@ -25,7 +36,8 @@ namespace Holloway
             item.target.size = size;
             item.target.isTrigger = true; // sight only: no physics lip on the desk or panel
             item.source = sound.Source(node,true);
-            item.effect = lever ? sound.Latch : kind == Item.Dispatch ? sound.Click : sound.Paper;
+            item.effect = (kind == Item.Key || lever!=null) ? sound.Latch :
+                kind == Item.Dispatch ? sound.Click : sound.Paper;
             return item;
         }
 
@@ -33,10 +45,16 @@ namespace Holloway
         {
             if (chapter.Reading || !target.enabled) return;
             chapter.Use(Kind);
-            if (Kind == Item.Breaker || Kind == Item.Line)
+            if (Kind == Item.Key)
             {
                 target.enabled = false;
-                lever.localRotation = Quaternion.Euler(-38,0,0);
+                foreach (var r in GetComponentsInChildren<Renderer>()) r.enabled = false;
+            }
+            else if (Kind == Item.Breaker || Kind == Item.Line)
+            {
+                target.enabled = false;
+                initial = lever.localRotation;
+                switching = true;
                 lamp.SetColor("_Glow",new Color(.11f,.84f,.49f));
             }
             source.PlayOneShot(effect,lever ? .77f : .42f);

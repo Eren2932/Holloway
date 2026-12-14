@@ -12,10 +12,18 @@ namespace Holloway.Editor
 
         public void OnPreprocessBuild(BuildReport report)
         {
+            if (report.summary.platform != BuildTarget.Android)
+                throw new BuildFailedException("Select Android in the Cloud build target");
+            ValidateProject();
+        }
+
+        [MenuItem("Holloway/Validate Android project")]
+        public static void ValidateProject()
+        {
             var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).ToArray();
             if (scenes.Length != 1 || scenes[0].path != "Assets/Scenes/Main.unity")
                 throw new BuildFailedException("Enable only Main.unity in Build Settings");
-            if (report.summary.platform != BuildTarget.Android || EditorUserBuildSettings.buildAppBundle ||
+            if (EditorUserBuildSettings.buildAppBundle ||
                 EditorUserBuildSettings.exportAsGoogleAndroidProject)
                 throw new BuildFailedException("This project requires a single Android APK");
             if (PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android) != "com.nur.holloway" ||
@@ -23,11 +31,22 @@ namespace Holloway.Editor
                 PlayerSettings.GetScriptingBackend(NamedBuildTarget.Android) != ScriptingImplementation.IL2CPP ||
                 PlayerSettings.Android.targetArchitectures != AndroidArchitecture.ARM64)
                 throw new BuildFailedException("Expected com.nur.holloway / target 34 / ARM64 only / IL2CPP");
-            if (!AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/HollowayDiffuse.shader"))
-                throw new BuildFailedException("Missing mobile diffuse shader");
+            if (!AssetDatabase.LoadAssetAtPath<SceneAsset>(scenes[0].path))
+                throw new BuildFailedException("Cannot import Main.unity");
+            foreach (string key in SurfaceLibrary.Maps)
+            {
+                string path = "Assets/Resources/Surfaces/"+key+".jpg";
+                var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+                if (!tex || tex.mipmapCount<2 || tex.width>2048 || tex.height>2048)
+                    throw new BuildFailedException("Missing or invalid texture: "+path);
+            }
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/HollowayDiffuse.shader");
+            if (!shader || ShaderUtil.ShaderHasError(shader))
+                throw new BuildFailedException("Missing or invalid mobile diffuse shader");
             var signs = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Resources/Wayfinding.bytes");
             var extra = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Resources/Stations.bytes");
             if (!extra || extra.bytes.Length != 512*512*3 || !AssetDatabase.LoadAssetAtPath<Font>("Assets/Resources/ChapterFont.ttf") ||
+                !AssetDatabase.LoadAssetAtPath<Font>("Assets/Resources/ReadingFont.ttf") ||
                 !signs || signs.bytes.Length != 512*512*3)
                 throw new BuildFailedException("Missing Cyrillic font or invalid RGB sign atlas");
             VerifyChapter();
@@ -47,22 +66,40 @@ namespace Holloway.Editor
                     throw new BuildFailedException("Missing note: "+i);
                 state.Close();
             }
-            if (!AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/Focus.shader"))
-                throw new BuildFailedException("Missing reading shader");
-            foreach (bool reverse in new[]{false,true})
+            var actions = new[]{Item.Line,Item.Breaker,Item.Key};
+            for (int a=0;a<3;a++)
+            for (int b=0;b<3;b++)
             {
+                if (a==b) continue;
                 state = new Chapter();
-                state.Tick(.02f,1,-12,!reverse);
-                state.Use(reverse ? Item.Line : Item.Breaker);
-                if (!state.Entered || state.CanOpen(true)) throw new BuildFailedException("Partial bypass");
-                state.Use(reverse ? Item.Breaker : Item.Line);
+                state.Tick(.02f,1,-12,a==0);
+                if (!state.Entered) throw new BuildFailedException("Entrance progression failed");
+                foreach (int i in new[]{a,b})
+                {
+                    state.Use(actions[i]);
+                    string before = state.Objective(true);
+                    state.Use(actions[i]);
+                    state.Use(Item.Dispatch);
+                    state.Tick(.02f,-2,2,true);
+                    if (state.CanOpen(true) || state.Beyond || state.Reading || state.Complete || before!=state.Objective(true))
+                        throw new BuildFailedException("Partial bypass or regression: "+actions[i]);
+                }
+                state.Use(actions[3-a-b]);
+                state.Use(Item.Dispatch);
+                if (!state.CanOpen(true) || state.Reading || state.Complete)
+                    throw new BuildFailedException("Dispatch before crossing");
                 state.Tick(.02f,10,2,true);
-                if (!state.CanOpen(true) || !state.Beyond || state.Complete)
-                    throw new BuildFailedException("Airlock progression failed");
+                state.Tick(.02f,-1,-12,false);
+                if (!state.Beyond || !state.Entered) throw new BuildFailedException("Progress lost on return");
+                state.Use(Item.Dispatch);
+                if (!state.Complete || state.Page!=(int)Item.Dispatch || state.Objective(true)!=Chapter.Ending)
+                    throw new BuildFailedException("Missing lift journal");
+                state.Close();
+                state.Use(Item.Memo);
+                state.Close();
+                if (state.Reading || state.Objective(false)!=Chapter.Ending)
+                    throw new BuildFailedException("Ending regressed after reading");
             }
-            state.Use(Item.Dispatch);
-            if (!state.Complete || state.Objective(true) != Chapter.Ending || !state.Reading)
-                throw new BuildFailedException("Missing lift journal");
         }
     }
 }

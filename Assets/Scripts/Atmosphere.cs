@@ -21,7 +21,7 @@ namespace Holloway
             RenderSettings.reflectionIntensity = .06f;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogDensity = .078f;
+            RenderSettings.fogDensity = .061f;
             RenderSettings.fogColor = new Color(.033f,.049f,.06f);
             var mist = RenderSettings.fogColor;
             mist.a = RenderSettings.fogDensity*RenderSettings.fogDensity*1.442695f;

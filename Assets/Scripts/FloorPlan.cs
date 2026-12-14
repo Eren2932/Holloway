@@ -12,7 +12,7 @@ namespace Holloway
         public DoorInteractable Airlock { get; private set; }
         public readonly Transform Shelf;
         public readonly Material Indicator;
-        public readonly ChapterItem[] Items = new ChapterItem[6];
+        public readonly ChapterItem[] Items = new ChapterItem[Chapter.Titles.Length];
         readonly Chapter chapter;
         readonly Transform root;
         readonly SurfaceLibrary m;
@@ -75,7 +75,10 @@ namespace Holloway
             Box(t,"Scuffed dado",new Vector3(0,.54f,0),new Vector3(length,1.08f,.19f),m.Band);
             Box(t,"Stripe",new Vector3(0,1.105f,0),new Vector3(length,.037f,.193f),m.Ochre);
             Box(t,"Skirting",new Vector3(0,.073f,0),new Vector3(length,.146f,.213f),m.Trim);
-            for (float x=-length*.5f+1.8f; x<length*.5f-.2f; x+=2.2f)
+            Box(t,"Cap",new Vector3(0,.15f,0),new Vector3(length,.017f,.228f),m.Rust);
+            if (length>2.8f)
+                Box(t,"Bumper",new Vector3(0,.854f,0),new Vector3(length-.13f,.058f,.21f),m.Trim);
+            for (float x=-length*.5f+1.8f; x<length*.5f-.2f; x+=3.35f)
                 Box(t,"Expansion joint",new Vector3(x,2.05f,0),new Vector3(.012f,1.85f,.184f),m.Ceiling);
         }
 
@@ -86,8 +89,14 @@ namespace Holloway
             Box(t,"Header",new Vector3(0,2.28f,0),new Vector3(1.42f,.064f,.237f),m.Trim,true);
             foreach (int sign in new[]{-1,1})
             {
-                Box(t,"Jamb",new Vector3(.685f*sign,1.14f,0),new Vector3(.072f,2.28f,.19f),m.Trim,true);
-                Box(t,"Rebate",new Vector3(.63f*sign,1.12f,-.071f),new Vector3(.092f,2.24f,.048f),m.Trim);
+                Box(t,"Jamb",new Vector3(.727f*sign,1.14f,0),new Vector3(.072f,2.28f,.19f),m.Trim,true);
+                Box(t,"Seal",new Vector3((sign<0 ? -.671f : .649f),1.125f,0),
+                    new Vector3(sign<0 ? .042f : .086f,2.248f,.036f),m.Trim);
+                foreach (int side in new[]{-1,1})
+                {
+                    Box(t,"Casing",new Vector3(.757f*sign,1.14f,.11f*side),new Vector3(.12f,2.28f,.039f),m.Rust);
+                    Box(t,"Strike stripe",new Vector3(.757f*sign,1.057f,.134f*side),new Vector3(.091f,.146f,.011f),m.Ochre);
+                }
             }
             var door = DoorInteractable.Create(t,m,player,audio,chapter,terminal);
             Doors.Add(door);

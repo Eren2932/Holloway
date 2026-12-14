@@ -44,9 +44,10 @@ namespace Holloway
             f.beam.type = LightType.Spot;
             f.beam.intensity = 1.1f;
             f.beam.range = 6;
-            f.beam.spotAngle = 48;
-            f.beam.innerSpotAngle = 22;
+            f.beam.spotAngle = 55;
+            f.beam.innerSpotAngle = 19;
             f.beam.shadows = LightShadows.None;
+            f.beam.cullingMask = 0; // Parameters feed our single pass, no extra Unity light passes.
             f.lens.enabled = f.beam.enabled = false;
             f.PublishBeam();
             f.button = sound.Source(rig.Eye,false);
@@ -117,7 +118,7 @@ namespace Holloway
             transform.rotation = Quaternion.Slerp(initial,hand.rotation,mix);
             float flutter = flicker>0 ? 1-.39f*Mathf.Pow(Mathf.Abs(Mathf.Sin(flicker*31)),6) : 1;
             beam.range = Mathf.Lerp(6,16,mix);
-            beam.intensity = Mathf.Lerp(1.1f,2.72f,mix)*flutter;
+            beam.intensity = Mathf.Lerp(1.1f,2.25f,mix)*flutter;
             PublishBeam();
         }
     }

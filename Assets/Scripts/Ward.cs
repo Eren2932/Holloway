@@ -11,9 +11,9 @@ namespace Holloway
             var bed = Node(t,"Trolley",new Vector3(-3.36f,0,-4.57f),-6);
             Box(bed,"Frame",Vector3.up*.52f,new Vector3(1.01f,.13f,2.19f),m.Trim,true);
             Box(bed,"Vinyl",Vector3.up*.68f,new Vector3(.96f,.20f,2.13f),m.Band);
-            Box(bed,"Pillow",new Vector3(.04f,.84f,-.72f),new Vector3(.76f,.13f,.47f),m.Wall).localRotation=Quaternion.Euler(-6,7,0);
+            Box(bed,"Pillow",new Vector3(.04f,.84f,-.72f),new Vector3(.76f,.13f,.47f),m.Canvas).localRotation=Quaternion.Euler(-6,7,0);
             for (int i=0;i<6;i++)
-                Box(bed,"Pleat",new Vector3(.02f,.79f,.26f+.14f*i),new Vector3(.97f,.04f+i*.006f,.16f),m.Door).localRotation=Quaternion.Euler(i%2==0?8:-7,0,0);
+                Box(bed,"Pleat",new Vector3(.02f,.79f,.26f+.14f*i),new Vector3(.97f,.04f+i*.006f,.16f),m.Canvas).localRotation=Quaternion.Euler(i%2==0?8:-7,0,0);
             foreach (int s in new[]{-1,1})
             {
                 for (int j=-1;j<=1;j+=2)
@@ -41,7 +41,7 @@ namespace Holloway
             {
                 float z = -1.78f+i*.155f;
                 var fold = Node(rail,"Fold",new Vector3(0,0,z),i%2==0?29:-29);
-                Box(fold,"Canvas",new Vector3(0,1.22f,0),new Vector3(.025f,2.14f,.185f),m.Band);
+                Box(fold,"Canvas",new Vector3(0,1.22f,0),new Vector3(.025f,2.14f,.185f),m.Canvas);
                 Box(fold,"Hem",new Vector3(0,.23f,0),new Vector3(.03f,.04f,.185f),m.Trim);
                 Tube(fold,"Tab",new Vector3(0,2.31f,0),.012f,.11f,Vector3.zero,m.Ochre);
             }
@@ -53,7 +53,7 @@ namespace Holloway
                 Box(locker,"Pull",new Vector3(.2f,1,.33f),new Vector3(.046f,.2f,.065f),m.Rust);
             }
             var shelf = Node(t,"Charging shelf",new Vector3(2.76f,0,-6.44f),180);
-            Box(shelf,"Top",Vector3.up*.83f,new Vector3(1.96f,.08f,.77f),m.Trim,true);
+            Box(shelf,"Top",Vector3.up*.83f,new Vector3(1.96f,.08f,.77f),m.Wood,true);
             Box(shelf,"Cupboard",Vector3.up*.4f,new Vector3(1.86f,.8f,.69f),m.Door,true);
             for (int i=-1;i<2;i++)
             {
