@@ -20,6 +20,14 @@ namespace Holloway.Editor
             Need(asset,"Could not import "+path);
             return asset;
         }
+        // Don't call pipeline.textures: the editor getter can repair a missing slot in memory.
+        static void FrameTexture(SerializedObject asset,string field,string path)
+        {
+            var texture=Get<Texture2D>("Packages/com.unity.render-pipelines.universal/Textures/"+path);
+            var slot=asset.FindProperty("m_Textures."+field);
+            Need(slot!=null && slot.objectReferenceValue==texture && texture.width>0,
+                "Missing or incorrect URP frame texture: HollowayMobile.m_Textures."+field);
+        }
         public static Texture2D Print(string key,int width,int height)
         {
             var t=Get<Texture2D>(Root+"Print/"+key+".png");
@@ -45,7 +53,10 @@ namespace Holloway.Editor
                 pipeline.additionalLightsRenderingMode==LightRenderingMode.PerPixel && pipeline.supportsAdditionalLightShadows &&
                 pipeline.additionalLightsShadowmapResolution==1024 && pipeline.maxAdditionalLightsCount==4,"Unexpected mobile light budget");
             var data=Get<UniversalRendererData>("Assets/Rendering/HollowayForward.asset");
-            var renderers=new SerializedObject(pipeline).FindProperty("m_RendererDataList");
+            var serialized=new SerializedObject(pipeline);
+            FrameTexture(serialized,"blueNoise64LTex","BlueNoise64/L/LDR_LLL1_0.png");
+            FrameTexture(serialized,"bayerMatrixTex","BayerMatrix.png");
+            var renderers=serialized.FindProperty("m_RendererDataList");
             Need(renderers!=null && renderers.arraySize==1 && renderers.GetArrayElementAtIndex(0).objectReferenceValue==data &&
                 data.postProcessData!=null,"Missing renderer or URP post processing resources");
             // Editor [Reload] hooks are not a substitute for serialized player resources.

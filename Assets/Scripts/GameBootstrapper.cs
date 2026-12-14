@@ -17,7 +17,7 @@ namespace Holloway
         ChapterHud storyHud;
         CorridorCues cues;
         PaperReader reader;
-        bool paused, ready, framingDoor;
+        bool paused, ready, framingDoor, resumePending;
         PassageWorld world;
         PassageView overlay;
         VoiceTrack speech;
@@ -81,7 +81,14 @@ namespace Holloway
 
         void Pause(bool value)
         {
-            if (!value && frame!=null && frame.Interrupted) frame.Refresh();
+            // Retrying must not hide the controls or start the story/audio in the dark.
+            if (!value && frame!=null && (frame.Interrupted || frame.Waiting))
+            {
+                if (frame.Interrupted) frame.Refresh();
+                resumePending=true;
+                return;
+            }
+            resumePending=false;
             paused = value;
             overlay.ReleaseTouch();
             input.ReleaseFingers();
@@ -160,7 +167,7 @@ namespace Holloway
                 input.Read(true,false,false);
                 if (input.Resume) Pause(false);
                 else if (input.Quit) Application.Quit();
-                else frame?.ReadSwitch();
+                else if (frame!=null && frame.ReadSwitch()) resumePending=false;
                 return;
             }
             // Do not advance the story or take blind input before the first valid frame.
@@ -289,8 +296,13 @@ namespace Holloway
         {
             if (frame!=null)
             {
-                frame.Prepare(paused);
-                if (frame.Interrupted && !paused) Pause(true);
+                frame.Prepare(paused && !resumePending);
+                if (frame.Interrupted)
+                {
+                    resumePending=false;
+                    if (!paused) Pause(true);
+                }
+                else if (resumePending && !frame.Waiting) Pause(false);
             }
             if (paused || input==null) return;
             StationLight.Update(rig.Eye.position,Time.deltaTime);

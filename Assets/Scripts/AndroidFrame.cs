@@ -46,7 +46,7 @@ namespace Holloway
 
         void End(ScriptableRenderContext context, Camera camera)
         {
-            if (camera!=view || !world || view.targetTexture!=world || !world.IsCreated()) return;
+            if (camera!=view || !view.enabled || !world || view.targetTexture!=world || !world.IsCreated()) return;
             lastFrame=Time.frameCount;
             rendered=true;
             diagnostic=null;
@@ -59,10 +59,16 @@ namespace Holloway
             if (type!=LogType.Exception && (trace==null || !trace.Contains("Rendering")) && !message.Contains("shader")) return;
             firstError=message.Split('\n')[0];
             if (firstError.Length>145) firstError=firstError.Substring(0,145);
+            if (string.IsNullOrWhiteSpace(trace)) return;
+            string site=trace.TrimStart().Split('\n')[0].Split('(')[0].Trim();
+            if (site.Length>100) site=site.Substring(site.Length-100);
+            if (site.Length>0) firstError+="\n"+site;
         }
 
         void Interrupt(string reason)
         {
+            rendered=false;
+            view.enabled=false;
             diagnostic="Holloway "+Application.version+" / "+SystemInfo.graphicsDeviceType+" / "+reason;
             if (firstError!=null) diagnostic+="\n"+firstError;
             Debug.LogWarning("[Holloway/Frame] "+diagnostic);
@@ -111,8 +117,23 @@ namespace Holloway
             return true;
         }
 
+        // URP 14 reads the selected texture's width before beginCameraRendering,
+        // even without LOD cross-fades. Only fill absent, unused slots in a broken
+        // player import. Never substitute a texture used for actual LOD blending.
+        void EnsureFrameTextures()
+        {
+            if (!pipeline || pipeline.enableLODCrossFade) return;
+            var textures=pipeline.textures;
+            if (textures.blueNoise64LTex && textures.bayerMatrixTex) return;
+            if (!textures.blueNoise64LTex) textures.blueNoise64LTex=Texture2D.grayTexture;
+            if (!textures.bayerMatrixTex) textures.bayerMatrixTex=Texture2D.grayTexture;
+            Debug.LogWarning("[Holloway/Frame] Missing URP dithering texture; protected inactive LOD slots.");
+        }
+
         void Configure(int w,int h)
         {
+            EnsureFrameTextures();
+            if (Interrupted && world && view.targetTexture==world) view.targetTexture=null;
             width=w; height=h;
             dirty=rendered=false;
             lastFrame=lastBegin=Time.frameCount;
@@ -163,17 +184,17 @@ namespace Holloway
                 Configure(w,h);
                 return;
             }
-            if (!available) return;
+            if (!available || Interrupted) return;
             // A black pause menu needs no continuous HDR rendering. Render once after
             // a switch or a surface change, then sleep until the player returns.
-            if (paused && rendered && !Interrupted) { view.enabled=false; return; }
+            if (paused && rendered) { view.enabled=false; return; }
             if (!view.enabled)
             {
                 lastFrame=lastBegin=Time.frameCount;
                 rendered=false;
                 view.enabled=true;
             }
-            if (!Interrupted && Time.frameCount-lastFrame>30)
+            if (Time.frameCount-lastFrame>30)
                 Interrupt(lastBegin>lastFrame ? "URP: кадр не завершён" : "нет прохода камеры");
         }
 
@@ -197,10 +218,12 @@ namespace Holloway
             GUI.color=new Color(.008f,.011f,.013f,1);
             GUI.DrawTexture(Switch,Texture2D.whiteTexture);
             string mode=effects ? "Эффекты: вкл · HDR" : requested ? "SDR · повторить HDR" : "Эффекты: выкл · SDR";
+            if (Interrupted) mode=effects ? "Попробовать SDR" : "Попробовать HDR";
             if (!world || !world.IsCreated()) mode="Повторить вывод";
             Print(Switch,mode);
             Print(new Rect(0,Screen.height*.835f,Screen.width,Screen.height*.065f),"Holloway  "+Application.version);
-            if (Interrupted) Print(new Rect(0,0,Screen.width,Screen.height*.25f),diagnostic);
+            if (Interrupted) Print(new Rect(0,0,Screen.width,Screen.height*.28f),diagnostic+"\nНажми треугольник, чтобы повторить запуск камеры");
+            else if (Waiting) Print(new Rect(0,0,Screen.width,Screen.height*.25f),"Запуск камеры...");
             GUI.color=before;
         }
         void Print(Rect rect,string text)
@@ -211,18 +234,19 @@ namespace Holloway
             GUI.color=Color.white;
             GUI.Label(rect,text,label);
         }
-        public void ReadSwitch()
+        public bool ReadSwitch()
         {
 #if UNITY_EDITOR
-            if (Input.GetKeyDown(KeyCode.F8)) { Toggle(); return; }
+            if (Input.GetKeyDown(KeyCode.F8)) { Toggle(); return true; }
 #endif
             for (int i=0;i<Input.touchCount;i++)
             {
                 var t=Input.GetTouch(i);
                 if (t.phase!=TouchPhase.Began || !Switch.Contains(new Vector2(t.position.x,Screen.height-t.position.y))) continue;
                 Toggle();
-                return;
+                return true;
             }
+            return false;
         }
         internal void Toggle()
         {
