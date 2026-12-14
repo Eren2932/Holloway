@@ -275,7 +275,7 @@ namespace Holloway
                 case Beat.Route: return "Выясни, куда Аои отвела воду";
                 case Beat.Radio: return "Выйди на связь с берегом у поста";
                 case Beat.Sending: return "Передай сообщение Сато";
-                case Beat.Listen: return Age<6 ? "Дождись ответа берега" : "Отпусти клавишу передачи на радиопосту";
+                case Beat.Listen: return "Отпусти клавишу передачи на радиопосту";
                 case Beat.Coast: return "Слушай берег";
                 case Beat.Wardrobe: return "Найди гардероб слева от фотостены";
                 case Beat.Cabinet: return WorkshopGoal ?? "Найди кнопку у дальней двери";

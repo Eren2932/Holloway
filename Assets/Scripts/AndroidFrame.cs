@@ -1,11 +1,11 @@
 using UnityEngine;
+using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
 namespace Holloway
 {
-    // One camera. On Android, keep IMGUI out of the world target and replace the
-    // entire display before blending any icons, captions, pause or intro fades.
+    // One camera. Never let the world and IMGUI share a persistent color buffer.
     sealed class AndroidFrame
     {
         readonly Camera view;
@@ -15,9 +15,11 @@ namespace Holloway
         readonly Font font;
         RenderTexture world;
         GUIStyle label;
-        bool effects, failed;
-        int lastFrame, lastBegin;
+        bool requested=true, effects, dirty=true, rendered;
+        int width, height, lastFrame, lastBegin, retryAt;
         string firstError, diagnostic;
+        public bool Interrupted => diagnostic!=null;
+        public bool Waiting => dirty || !rendered || !world || !world.IsCreated() || view.targetTexture!=world;
 
         public AndroidFrame(Camera camera)
         {
@@ -31,22 +33,10 @@ namespace Holloway
             RenderPipelineManager.endCameraRendering+=End;
             data.renderType=CameraRenderType.Base;
             data.SetRenderer(0);
-            data.allowHDROutput=false; // SDR display; HDR scene lighting is independent.
-            Apply(false);
-        }
-
-        void Apply(bool enabled)
-        {
-            effects=enabled;
-            lastFrame=lastBegin=Time.frameCount;
-            firstError=diagnostic=null;
-            view.allowHDR=data.renderPostProcessing=effects;
-            // Do not rescale a second time inside URP. In normal mode restore the original path.
-            if (pipeline) pipeline.renderScale=effects ? scale : 1f;
-            if (effects) ReleaseTarget();
-            else Prepare();
-            Debug.Log("[Holloway/Frame] "+Application.version+" "+SystemInfo.graphicsDeviceType+" "+
-                SystemInfo.graphicsDeviceName+" mode="+(effects ? "HDR" : world ? "SDR target" : "SDR direct"));
+            data.allowHDROutput=false; // SDR display; HDR lighting and grading happen before presentation.
+            // URP 14 scales the camera descriptor too. Apply the mobile scale exactly once.
+            if (pipeline) pipeline.renderScale=1f;
+            view.enabled=false;
         }
 
         void Begin(ScriptableRenderContext context, Camera camera)
@@ -56,8 +46,9 @@ namespace Holloway
 
         void End(ScriptableRenderContext context, Camera camera)
         {
-            if (camera!=view) return;
+            if (camera!=view || !world || view.targetTexture!=world || !world.IsCreated()) return;
             lastFrame=Time.frameCount;
+            rendered=true;
             diagnostic=null;
         }
 
@@ -70,63 +61,146 @@ namespace Holloway
             if (firstError.Length>145) firstError=firstError.Substring(0,145);
         }
 
-        public void Prepare()
+        void Interrupt(string reason)
         {
-            if (Time.frameCount-lastFrame>12 && Application.isFocused && diagnostic==null)
+            diagnostic="Holloway "+Application.version+" / "+SystemInfo.graphicsDeviceType+" / "+reason;
+            if (firstError!=null) diagnostic+="\n"+firstError;
+            Debug.LogWarning("[Holloway/Frame] "+diagnostic);
+        }
+
+        // URP 14 takes the intermediate color format from camera.targetTexture. An
+        // ARGB32 target would clip emissive values BEFORE bloom and the ACES curve.
+        bool Bind(GraphicsFormat format)
+        {
+            if (world && world.width==width && world.height==height && world.graphicsFormat==format && world.IsCreated())
             {
-                if (effects) { Apply(false); return; }
-                diagnostic="Holloway 0.6.2 / "+SystemInfo.graphicsDeviceType+
-                    (lastBegin>lastFrame ? " / URP incomplete" : " / no camera pass")+"\n"+firstError;
-                Debug.LogWarning("[Holloway/Frame] "+diagnostic);
+                if (view.targetTexture!=world) view.targetTexture=world;
+                return true;
             }
-            if (effects || failed || Screen.width<1 || Screen.height<1) return;
-            int w=Mathf.Max(1,Mathf.RoundToInt(Screen.width*scale));
-            int h=Mathf.Max(1,Mathf.RoundToInt(Screen.height*scale));
-            if (world && world.width==w && world.height==h && world.IsCreated()) return;
-            ReleaseTarget();
-            world=new RenderTexture(w,h,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB) {
-                name="Holloway / World", filterMode=FilterMode.Bilinear, useMipMap=false, antiAliasing=1
-            };
-            if (!world.Create())
+            if (!SystemInfo.IsFormatSupported(format,FormatUsage.Render) ||
+                !SystemInfo.IsFormatSupported(format,FormatUsage.Sample) ||
+                !SystemInfo.IsFormatSupported(format,FormatUsage.Linear) ||
+                !SystemInfo.IsFormatSupported(format,FormatUsage.Blend)) return false;
+            RenderTexture target=null;
+            bool complete=false;
+            try
             {
-                ReleaseTarget();
-                failed=true; // Native SDR instead of retrying allocation on every frame.
-                Debug.LogWarning("[Holloway/Frame] SDR direct: target unavailable");
+                target=new RenderTexture(width,height,24,format) {
+                    name="Holloway / World", filterMode=FilterMode.Bilinear, wrapMode=TextureWrapMode.Clamp,
+                    useMipMap=false, antiAliasing=1
+                };
+                if (!target.Create() || !target.IsCreated() || target.graphicsFormat!=format) return false;
+                var previous=RenderTexture.active;
+                try { RenderTexture.active=target; GL.Clear(true,true,view.backgroundColor); }
+                finally { RenderTexture.active=previous; }
+                complete=true;
+            }
+            catch (System.Exception ex)
+            {
+                Debug.LogWarning("[Holloway/Frame] "+format+": "+ex.Message);
+                return false;
+            }
+            finally
+            {
+                if (!complete) Free(target);
+            }
+            // Commit only a complete target. A failed mode change must not destroy the last good frame.
+            var old=world;
+            view.targetTexture=world=target;
+            Free(old);
+            return true;
+        }
+
+        void Configure(int w,int h)
+        {
+            width=w; height=h;
+            dirty=rendered=false;
+            lastFrame=lastBegin=Time.frameCount;
+            firstError=diagnostic=null;
+            bool hdr=requested && pipeline && pipeline.supportsHDR &&
+                (Bind(GraphicsFormat.B10G11R11_UFloatPack32) || Bind(GraphicsFormat.R16G16B16A16_SFloat));
+            if (hdr || Bind(GraphicsFormat.R8G8B8A8_SRGB) || Bind(GraphicsFormat.B8G8R8A8_SRGB) ||
+                Bind(GraphicsFormat.R8G8B8A8_UNorm))
+            {
+                effects=hdr;
+                if (requested && !effects) Debug.LogWarning("[Holloway/Frame] HDR target unavailable; using SDR. Retry in pause.");
+            }
+            else if (world && world.IsCreated())
+            {
+                view.targetTexture=world;
+                Debug.LogWarning("[Holloway/Frame] Target change failed; keeping "+world.graphicsFormat);
+            }
+            else
+            {
+                view.enabled=false;
+                retryAt=Time.frameCount+120;
+                Interrupt("нет буфера кадра");
                 return;
             }
-            // A newly allocated color buffer has undefined contents until the first successful draw.
-            var previous=RenderTexture.active;
-            try { RenderTexture.active=world; GL.Clear(true,true,view.backgroundColor); }
-            finally { RenderTexture.active=previous; }
-            view.targetTexture=world;
+            view.allowHDR=data.renderPostProcessing=effects;
+            retryAt=0;
+            view.enabled=true;
+            Debug.Log("[Holloway/Frame] "+Application.version+" "+SystemInfo.graphicsDeviceType+" "+
+                SystemInfo.graphicsDeviceName+" "+world.width+"x"+world.height+" "+world.graphicsFormat+
+                " HDR="+view.allowHDR+" post="+data.renderPostProcessing);
         }
 
-        public void Present()
+        public void Refresh() { dirty=true; }
+
+        public void Prepare(bool paused)
         {
-            Color before=GUI.color;
-            if (world && world.IsCreated())
+            if (!Application.isFocused || Screen.width<1 || Screen.height<1)
             {
-                GUI.color=Color.white;
-                GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),world,ScaleMode.StretchToFill,false);
+                view.enabled=false;
+                dirty=true;
+                return;
             }
-            if (diagnostic!=null)
+            int w=Mathf.Max(1,Mathf.RoundToInt(Screen.width*scale));
+            int h=Mathf.Max(1,Mathf.RoundToInt(Screen.height*scale));
+            bool available=world && world.IsCreated();
+            if (dirty || width!=w || height!=h || (available ? view.targetTexture!=world : Time.frameCount>=retryAt))
             {
-                var box=new Rect(0,Screen.height*.26f,Screen.width,Screen.height*.25f);
-                GUI.color=Color.black;
-                GUI.DrawTexture(box,Texture2D.whiteTexture);
-                Print(box,diagnostic);
+                Configure(w,h);
+                return;
             }
-            GUI.color=before;
+            if (!available) return;
+            // A black pause menu needs no continuous HDR rendering. Render once after
+            // a switch or a surface change, then sleep until the player returns.
+            if (paused && rendered && !Interrupted) { view.enabled=false; return; }
+            if (!view.enabled)
+            {
+                lastFrame=lastBegin=Time.frameCount;
+                rendered=false;
+                view.enabled=true;
+            }
+            if (!Interrupted && Time.frameCount-lastFrame>30)
+                Interrupt(lastBegin>lastFrame ? "URP: кадр не завершён" : "нет прохода камеры");
         }
 
-        // Session only. A restart always boots with the compatibility path.
+        public bool Present()
+        {
+            bool ready=!Waiting;
+            Color before=GUI.color;
+            GUI.color=Color.white;
+            var screen=new Rect(0,0,Screen.width,Screen.height);
+            if (ready) GUI.DrawTexture(screen,world,ScaleMode.StretchToFill,false);
+            else GUI.DrawTexture(screen,Texture2D.blackTexture,ScaleMode.StretchToFill,false);
+            GUI.color=before;
+            return ready;
+        }
+
+        // Session only. A restart always requests the original full Volume profile.
         Rect Switch => new Rect(Screen.width*.32f,Screen.height*.72f,Screen.width*.36f,Screen.height*.105f);
         public void DrawSwitch()
         {
             Color before=GUI.color;
-            GUI.color=new Color(.08f,.11f,.12f,1);
+            GUI.color=new Color(.008f,.011f,.013f,1);
             GUI.DrawTexture(Switch,Texture2D.whiteTexture);
-            Print(Switch,effects ? "Эффекты: вкл" : "Эффекты: выкл");
+            string mode=effects ? "Эффекты: вкл · HDR" : requested ? "SDR · повторить HDR" : "Эффекты: выкл · SDR";
+            if (!world || !world.IsCreated()) mode="Повторить вывод";
+            Print(Switch,mode);
+            Print(new Rect(0,Screen.height*.835f,Screen.width,Screen.height*.065f),"Holloway  "+Application.version);
+            if (Interrupted) Print(new Rect(0,0,Screen.width,Screen.height*.25f),diagnostic);
             GUI.color=before;
         }
         void Print(Rect rect,string text)
@@ -139,28 +213,36 @@ namespace Holloway
         }
         public void ReadSwitch()
         {
+#if UNITY_EDITOR
+            if (Input.GetKeyDown(KeyCode.F8)) { Toggle(); return; }
+#endif
             for (int i=0;i<Input.touchCount;i++)
             {
                 var t=Input.GetTouch(i);
                 if (t.phase!=TouchPhase.Began || !Switch.Contains(new Vector2(t.position.x,Screen.height-t.position.y))) continue;
-                Apply(!effects);
+                Toggle();
                 return;
             }
         }
-        void ReleaseTarget()
+        internal void Toggle()
         {
-            if (!world) return;
-            if (view && view.targetTexture==world) view.targetTexture=null;
-            world.Release();
-            Object.Destroy(world);
-            world=null;
+            if (world && world.IsCreated()) requested=!effects;
+            Refresh();
+        }
+        static void Free(RenderTexture target)
+        {
+            if (!target) return;
+            target.Release();
+            Object.Destroy(target);
         }
         public void Dispose()
         {
             Application.logMessageReceived-=Capture;
             RenderPipelineManager.beginCameraRendering-=Begin;
             RenderPipelineManager.endCameraRendering-=End;
-            ReleaseTarget();
+            if (view && view.targetTexture==world) view.targetTexture=null;
+            Free(world);
+            world=null;
             if (pipeline) pipeline.renderScale=scale;
         }
     }

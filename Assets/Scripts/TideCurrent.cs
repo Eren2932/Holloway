@@ -95,7 +95,7 @@ namespace Holloway
                 int span=Span(at.x);
                 if (span<0)
                 {
-                    safeX=at.x<9.6f?8.52f:at.x<=14.15f?13.33f:at.x<=20.4f?19.54f:24;
+                    safeX=at.x<=9.6f?8.52f:at.x<=14.15f?13.33f:at.x<=20.4f?19.54f:24;
                     if (at.x>=12.55f && s==Beat.Cross) p.Advance(Beat.Cross);
                 }
                 if (span>=0 && surge) CatchRail(at);

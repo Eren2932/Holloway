@@ -26,15 +26,16 @@ namespace Holloway
         public PassageView(Passage story,Texture2D art)
         {
             p=story;texture=art;
-            checkpoint=PlayerPrefs.GetInt(Key,0);
-            Choosing=Passage.Valid(checkpoint);
 #if UNITY_EDITOR
             RehearsalBits=UnityEditor.SessionState.GetInt("Holloway.WingOnce",0);
             UnityEditor.SessionState.EraseInt("Holloway.WingOnce");
-            Rehearsal=RehearsalBits!=0 || UnityEditor.SessionState.GetBool("Holloway.RecorderOnce",false);
+            Rehearsal=RehearsalBits!=0 || UnityEditor.SessionState.GetBool("Holloway.RecorderOnce",false) ||
+                UnityEditor.SessionState.GetBool("Holloway.FrameOnce",false);
             UnityEditor.SessionState.EraseBool("Holloway.RecorderOnce");
-            if (Rehearsal) Choosing=false;
+            if (Rehearsal) return;
 #endif
+            checkpoint=PlayerPrefs.GetInt(Key,0);
+            Choosing=Passage.Valid(checkpoint);
         }
         public void Save(FlashlightController torch)
         {

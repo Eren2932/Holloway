@@ -146,7 +146,7 @@ namespace Holloway
                 case Target.Album:return p.Mounted ? "Рассмотреть лестницу" : p.HasPhoto ? "Вернуть снимок под уголки" : "Пустые уголки";
                 case Target.Names:return p.Step==Beat.Names ? (p.Age<4.5f ? "Выслушать Сато" : "Сдвинуть «Куросава» вправо") : "Сверить фамилии";
                 case Target.Spool:return p.Step==Beat.Spool ? "Размотать ленту" : "Узел маршрута";
-                case Target.Radio:return p.Step==Beat.Listen ? (p.Age<5 ? "Клавиша нажата" : "Отпустить передачу") : p.Step==Beat.Radio ? "Передать сообщение" : "Радиопост";
+                case Target.Radio:return p.Step==Beat.Listen ? "Отпустить передачу" : p.Step==Beat.Sending ? "Клавиша нажата" : p.Step==Beat.Radio ? "Передать сообщение" : "Радиопост";
                 case Target.Door:return "Проверить уплотнение";
                 case Target.Rails:return "Прочитать надпись на рельсе";
                 case Target.Tea:return "Проверить сдачу";

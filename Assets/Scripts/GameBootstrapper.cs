@@ -56,7 +56,12 @@ namespace Holloway
             LightBake.Finish(site);
             Physics.SyncTransforms();
             StationLight.Install(rig.View);
-            if (Application.platform==RuntimePlatform.Android) frame=new AndroidFrame(rig.View);
+            bool androidFrame=Application.platform==RuntimePlatform.Android;
+#if UNITY_EDITOR
+            androidFrame=UnityEditor.SessionState.GetBool("Holloway.FrameOnce",false);
+            UnityEditor.SessionState.EraseBool("Holloway.FrameOnce");
+#endif
+            if (androidFrame) frame=new AndroidFrame(rig.View);
             // Settle before the first visible frame, not on the first joystick tap.
             player.Capsule.Move(Vector3.down*.09f);
             input = new TouchControls();
@@ -65,12 +70,18 @@ namespace Holloway
             SceneCheck.Validate(site,floor,player,torch);
             if (overlay.Choosing) AudioListener.pause=true;
 #if UNITY_EDITOR
-            if (overlay.Rehearsal) ResumeLanding(overlay.RehearsalBits);
+            if (androidFrame)
+            {
+                storyHud.Resume(rig);
+                StartCoroutine(FrameProbe.Check(rig.View,frame,Pause));
+            }
+            else if (overlay.Rehearsal) ResumeLanding(overlay.RehearsalBits);
 #endif
         }
 
         void Pause(bool value)
         {
+            if (!value && frame!=null && frame.Interrupted) frame.Refresh();
             paused = value;
             overlay.ReleaseTouch();
             input.ReleaseFingers();
@@ -83,11 +94,13 @@ namespace Holloway
         void OnApplicationPause(bool suspended)
         {
             if (suspended && input != null) Pause(true);
+            if (!suspended) frame?.Refresh();
         }
 
         void OnApplicationFocus(bool focused)
         {
             if (!focused && input != null) Pause(true);
+            if (focused) frame?.Refresh();
         }
 
         void ResumeLanding(int bits)
@@ -150,6 +163,8 @@ namespace Holloway
                 else frame?.ReadSwitch();
                 return;
             }
+            // Do not advance the story or take blind input before the first valid frame.
+            if (frame!=null && frame.Waiting) return;
             float dt = Mathf.Min(Time.deltaTime,.05f);
             if (dt<=0) return;
             if (overlay.Choosing)
@@ -214,6 +229,8 @@ namespace Holloway
                     return;
                 }
             }
+            // The last rescue sample still owns this frame's CharacterController.Move.
+            bool pulling=world.HoldingRail;
             if (next.Active)
             {
                 bool locked=next.Locked;
@@ -225,7 +242,7 @@ namespace Holloway
                 // The interlock closes the threshold; feet and view remain live inside.
             }
             rig.Look(input.Swipe,dt);
-            if (!world.HoldingRail) player.Move(input.Movement,input.Low,input.Run,dt);
+            if (!pulling && !world.HoldingRail) player.Move(input.Movement,input.Low,input.Run,dt);
             bool changed = false;
             if (!world.Upper)
             {
@@ -270,7 +287,11 @@ namespace Holloway
 
         void LateUpdate()
         {
-            frame?.Prepare();
+            if (frame!=null)
+            {
+                frame.Prepare(paused);
+                if (frame.Interrupted && !paused) Pause(true);
+            }
             if (paused || input==null) return;
             StationLight.Update(rig.Eye.position,Time.deltaTime);
             float dt=Mathf.Min(Time.deltaTime,.05f);
@@ -281,13 +302,19 @@ namespace Holloway
         void OnGUI()
         {
             if (hud == null || Event.current.type != EventType.Repaint) return;
-            frame?.Present();
-            if (!paused && (overlay.Choosing || overlay.Modal)) { overlay.Draw(); return; }
-            if (!paused && framingDoor) return;
-            if (paused || (!storyHud.Intro && !chapter.Reading))
-                hud.Draw(input,paused,focus!=null,torch.Owned,torch.Lit,torch.Stowed,world.Carrying);
-            if (paused) frame?.DrawSwitch();
-            if (!paused) { storyHud.Draw(focus); if (!chapter.Reading) overlay.Draw(); }
+            if (paused)
+            {
+                hud.Draw(input,true,false,false,false,false,false);
+                frame?.DrawSwitch();
+                return;
+            }
+            if (frame!=null && !frame.Present()) return;
+            if (overlay.Choosing || overlay.Modal) { overlay.Draw(); return; }
+            if (framingDoor) return;
+            if (!storyHud.Intro && !chapter.Reading)
+                hud.Draw(input,false,focus!=null,torch.Owned,torch.Lit,torch.Stowed,world.Carrying);
+            storyHud.Draw(focus);
+            if (!chapter.Reading) overlay.Draw();
         }
 
         void OnDestroy()

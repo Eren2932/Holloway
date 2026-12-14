@@ -25,8 +25,9 @@ namespace Holloway
             float r = c.Radius;
             if (paused)
             {
-                GUI.color = new Color(.01f,.018f,.023f,.83f);
-                GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture);
+                // Replace every pixel, including the unsafe area. No tint or previous HUD in Linear.
+                GUI.color = Color.white;
+                GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.blackTexture,ScaleMode.StretchToFill,false);
                 Blit(Icon.Pause,(c.ResumeAt+c.QuitAt)*.5f+Vector2.up*r*3,r*.74f,false);
                 Blit(Icon.Resume,c.ResumeAt,r,true);
                 Blit(Icon.Quit,c.QuitAt,r,false);

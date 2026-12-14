@@ -26,6 +26,15 @@ namespace Holloway.Editor
             Need(t.width==width && t.height==height && t.wrapMode==TextureWrapMode.Clamp,key+" atlas size/wrap");
             return t;
         }
+        [MenuItem("Holloway/Play Android frame check (no saves)")]
+        static void CheckFrame()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling) return;
+            if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().path!="Assets/Scenes/Main.unity")
+            { Debug.LogWarning("[Holloway] Open Assets/Scenes/Main.unity first."); return; }
+            SessionState.SetBool("Holloway.FrameOnce",true);
+            EditorApplication.isPlaying=true;
+        }
         [MenuItem("Holloway/Check mobile rendering")]
         public static void Check()
         {
