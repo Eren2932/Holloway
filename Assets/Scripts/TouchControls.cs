@@ -57,7 +57,7 @@ namespace Holloway
 
         bool Hit(Vector2 p, Vector2 button) => (p-button).sqrMagnitude <= Radius*Radius*1.27f;
 
-        public void Read(bool paused, bool canUse, bool hasTorch)
+        public void Read(bool paused, bool canUse, bool hasTorch, bool buttons = true)
         {
             Layout();
             Interact = ToggleLight = Resume = Quit = false;
@@ -83,10 +83,13 @@ namespace Holloway
                         else if (Hit(p,QuitAt)) Quit = true;
                         continue;
                     }
-                    if (canUse && Hit(p,UseAt)) { Interact = true; continue; }
-                    if (hasTorch && Hit(p,TorchAt)) { ToggleLight = true; continue; }
-                    if (Hit(p,RunAt)) { Run = !Run; Low = false; continue; }
-                    if (Hit(p,LowAt)) { Low = !Low; Run = false; continue; }
+                    if (buttons)
+                    {
+                        if (canUse && Hit(p,UseAt)) { Interact = true; continue; }
+                        if (hasTorch && Hit(p,TorchAt)) { ToggleLight = true; continue; }
+                        if (Hit(p,RunAt)) { Run = !Run; Low = false; continue; }
+                        if (Hit(p,LowAt)) { Low = !Low; Run = false; continue; }
+                    }
                     if (moveId < 0 && p.x < safe.xMin+safe.width*.46f && p.y < safe.yMin+safe.height*.64f)
                     {
                         moveId = id;
@@ -128,8 +131,8 @@ namespace Holloway
             if (Input.GetKey(KeyCode.RightArrow)) Swipe += Vector2.right*turn;
             if (Input.GetKey(KeyCode.UpArrow)) Swipe += Vector2.up*turn;
             if (Input.GetKey(KeyCode.DownArrow)) Swipe += Vector2.down*turn;
-            Interact |= canUse && Input.GetKeyDown(KeyCode.E);
-            ToggleLight |= hasTorch && Input.GetKeyDown(KeyCode.F);
+            Interact |= buttons && canUse && Input.GetKeyDown(KeyCode.E);
+            ToggleLight |= buttons && hasTorch && Input.GetKeyDown(KeyCode.F);
 #endif
         }
     }

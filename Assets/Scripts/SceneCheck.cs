@@ -12,7 +12,8 @@ namespace Holloway
             var start = player.Body.position + Vector3.up*player.EyeHeight;
             if (Physics.CheckCapsule(player.Body.position+Vector3.up*.39f,player.Body.position+Vector3.up*1.51f,
                 player.Capsule.radius,1,QueryTriggerInteraction.Ignore)) Debug.LogError("[Holloway] Spawn obstructed");
-            if (torch.Owned || torch.Lit || floor.Entrance.Locked || floor.Entrance.Angle>=0 || !floor.Airlock.Locked)
+            if (torch.Owned || torch.Lit || floor.Entrance.Locked || floor.Entrance.Angle!=DoorInteractable.Ajar ||
+                floor.Entrance.Introducing || !floor.Airlock.Locked || floor.Airlock.Angle!=0)
                 Debug.LogError("[Holloway] Unexpected starting state");
             if ((torch.transform.position-start).sqrMagnitude <= 2.2f*2.2f)
                 Debug.LogError("[Holloway] Torch reachable at spawn");
@@ -46,11 +47,11 @@ namespace Holloway
         {
             var hits = new Collider[16];
             // Include handle space near the latch. Ignore the door's own closed collider.
-            for (int i=-90;i<=90;i+=5)
+            for (int i=-DoorInteractable.OpenAngle;i<=DoorInteractable.OpenAngle;i+=2)
             {
                 Quaternion rotation = frame.rotation * Quaternion.Euler(0,i,0);
-                Vector3 centre = door.transform.position+rotation*new Vector3(.644f,1.13f,0);
-                int count = Physics.OverlapBoxNonAlloc(centre,new Vector3(.515f,1.08f,.08f),hits,rotation,1,QueryTriggerInteraction.Ignore);
+                Vector3 centre = door.transform.position+rotation*new Vector3(.6f,1.13f,0);
+                int count = Physics.OverlapBoxNonAlloc(centre,new Vector3(.6f,1.11f,.076f),hits,rotation,1,QueryTriggerInteraction.Ignore);
                 for (int j=0;j<count;j++)
                     if (!hits[j].transform.IsChildOf(door.transform))
                     {
@@ -58,7 +59,7 @@ namespace Holloway
                         return;
                     }
                 Vector3 latch = door.transform.position+rotation*new Vector3(.98f,1.05f,0);
-                count = Physics.OverlapBoxNonAlloc(latch,new Vector3(.11f,.05f,.15f),hits,rotation,1,QueryTriggerInteraction.Ignore);
+                count = Physics.OverlapBoxNonAlloc(latch,new Vector3(.116f,.05f,.15f),hits,rotation,1,QueryTriggerInteraction.Ignore);
                 for (int j=0;j<count;j++)
                     if (!hits[j].transform.IsChildOf(door.transform))
                     {

@@ -15,7 +15,7 @@ namespace Holloway
         public Transform Eye => View.transform;
         public float Phase { get; private set; }
         public float Weight { get; private set; }
-        float eyeLevel;
+        float eyeLevel, walkFov = 67, push;
         float yaw, pitch = 25, targetYaw, targetPitch = 25, roll;
 
         public CameraRig(PlayerController p, SoundBank sound)
@@ -48,23 +48,23 @@ namespace Holloway
             if (elapsed-previousWake<.15f)
             {
                 if (previousWake<.61f && elapsed>=.61f) body.PlayOneShot(bank.Breath,.82f);
-                if (previousWake<2.18f && elapsed>=2.18f) body.PlayOneShot(bank.Soft,.65f);
-                if (previousWake<4.05f && elapsed>=4.05f) body.PlayOneShot(bank.Breath,.74f);
-                if (previousWake<6.12f && elapsed>=6.12f) body.PlayOneShot(bank.Soft,.56f);
+                if (previousWake<4.7f && elapsed>=4.7f) body.PlayOneShot(bank.Soft,.65f);
+                if (previousWake<8.49f && elapsed>=8.49f) body.PlayOneShot(bank.Breath,.74f);
+                if (previousWake<10.81f && elapsed>=10.81f) body.PlayOneShot(bank.Soft,.56f);
             }
             previousWake=elapsed;
             // On an elbow, pause to find balance, tuck a knee, then rise and settle.
-            float focus = Ease(.35f,2.25f,elapsed);
-            float elbow = Ease(2.18f,3.57f,elapsed);
-            float tuck = Ease(3.62f,4.23f,elapsed);
-            float stand = Ease(4.17f,6.15f,elapsed);
-            float settle = Ease(6.15f,6.76f,elapsed);
+            float focus = Ease(1.2f,4.9f,elapsed);
+            float elbow = Ease(4.7f,7.1f,elapsed);
+            float tuck = Ease(7.35f,8.6f,elapsed);
+            float stand = Ease(8.53f,10.84f,elapsed);
+            float settle = Ease(10.84f,11.7f,elapsed);
             float breath = Mathf.Sin(elapsed*2.1f)*(1-stand);
             float y = .174f+.027f*focus+.582f*elbow-.095f*tuck+.006f*breath;
             y = Mathf.Lerp(y,player.EyeHeight+.042f,stand)-.042f*settle;
             Eye.localPosition = new Vector3(-.158f+.215f*elbow-.057f*stand,y,.117f*tuck-.117f*stand);
             Eye.localRotation = Quaternion.Euler(-8+13*focus+12*elbow+24*tuck-21*stand+5*settle+breath,
-                -23-16*focus+5*elbow+34*stand,-39+8*focus+27*elbow-2*tuck+7*stand-settle);
+                -21+32*focus-18*elbow+7*stand,-67+12*focus+49*elbow-3*tuck+10*stand-settle);
             View.fieldOfView = 60+4*elbow+3*stand;
         }
 
@@ -93,7 +93,7 @@ namespace Holloway
             player.Body.localRotation = Quaternion.Euler(0,yaw,0);
         }
 
-        public void Pose(float dt)
+        public void Pose(float dt, float doorPush)
         {
             float speed = player.Capsule.isGrounded ? player.Speed : 0;
             effort = Mathf.MoveTowards(effort,player.Sprint,dt*(player.Sprint>effort ? .88f : .42f));
@@ -124,7 +124,15 @@ namespace Holloway
             Eye.localPosition = Vector3.up*eyeLevel + new Vector3(side,down,0)*Weight;
             float run = player.Sprint*Weight;
             Eye.localRotation = Quaternion.Euler(pitch+run*( .72f+.27f*Mathf.Sin(2*Phase)),0,roll+.35f*run*Mathf.Sin(Phase));
-            View.fieldOfView = Mathf.Lerp(View.fieldOfView,67+5*player.Sprint-(player.Crouched?2:0),1-Mathf.Exp(-7*dt));
+            // Layer the first push on a fresh pose; never feed its zoom back into walking.
+            walkFov = Mathf.Lerp(walkFov,67+5*player.Sprint-(player.Crouched?2:0),1-Mathf.Exp(-7*dt));
+            push = Mathf.MoveTowards(push,doorPush,dt*5);
+            View.fieldOfView = walkFov-2.2f*push;
+            if (push>0)
+            {
+                Eye.localPosition += new Vector3(.037f,-.065f,.081f)*push;
+                Eye.localRotation *= Quaternion.Euler(3*push,3.1f*push,-2.25f*push);
+            }
         }
     }
 }

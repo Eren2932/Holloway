@@ -16,7 +16,7 @@ namespace Holloway
         ChapterHud storyHud;
         CorridorCues cues;
         PaperReader reader;
-        bool paused, ready;
+        bool paused, ready, framingDoor;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Begin()
@@ -103,11 +103,12 @@ namespace Holloway
                 if (!storyHud.Intro && !chapter.Reading) focus = Interactable.Trace(rig.View);
                 return;
             }
-            input.Read(false,focus!=null,torch.Owned);
+            input.Read(false,focus!=null,torch.Owned,!framingDoor);
             // Act on the target the player actually saw, before turning or advancing this frame.
             if (input.Interact && focus!=null && Interactable.Trace(rig.View)==focus)
             {
                 focus.Use();
+                if (focus==floor.Entrance) framingDoor = floor.Entrance.Introducing;
                 if (chapter.Reading)
                 {
                     input.ReleaseFingers();
@@ -119,7 +120,6 @@ namespace Holloway
             }
             rig.Look(input.Swipe,dt);
             player.Move(input.Movement,input.Low,input.Run,dt);
-            rig.Pose(dt);
             bool changed = false;
             foreach (var door in floor.Doors)
             {
@@ -127,6 +127,16 @@ namespace Holloway
                 door.Tick(dt);
                 changed |= angle!=door.Angle;
             }
+            // Return the HUD on movement, without dropping either touch or stopping the leaf.
+            if (framingDoor && (!floor.Entrance.Introducing || input.Movement.sqrMagnitude>0 || input.Swipe.sqrMagnitude>0))
+                framingDoor = false;
+            float push = floor.Entrance.Push;
+            if (push>0 && !framingDoor)
+            {
+                var toDoor = floor.Entrance.transform.parent.position-player.Body.position;
+                if (chapter.Entered || toDoor.sqrMagnitude>6.25f || Vector3.Dot(player.Body.forward,toDoor)<=0) push = 0;
+            }
+            rig.Pose(dt,push);
             if (changed) Physics.SyncTransforms();
             var feet = player.Body.position;
             torch.Tick(dt,feet,input.ToggleLight);
@@ -140,12 +150,14 @@ namespace Holloway
             }
             cues.Tick(chapter,feet,torch.Owned && torch.Lit,dt);
             focus = Interactable.Trace(rig.View);
+            if (focus==floor.Entrance && floor.Entrance.Introducing) focus = null;
             hud.Tick(focus!=null,dt);
         }
 
         void OnGUI()
         {
             if (hud == null || Event.current.type != EventType.Repaint) return;
+            if (!paused && framingDoor) return;
             if (paused || (!storyHud.Intro && !chapter.Reading))
                 hud.Draw(input,paused,focus!=null,torch.Owned,torch.Lit);
             if (!paused) storyHud.Draw(focus);

@@ -7,11 +7,11 @@ PlayerSettings:
   productGUID: 3eac2a27c1ea40c98db5b54cd63a03fc
   companyName: Holloway
   productName: Holloway
-  bundleVersion: 0.4.0
+  bundleVersion: 0.4.1
   overrideDefaultApplicationIdentifier: 1
   applicationIdentifier:
     Android: com.nur.holloway
-  AndroidBundleVersionCode: 6
+  AndroidBundleVersionCode: 7
   AndroidMinSdkVersion: 24
   AndroidTargetSdkVersion: 34
   AndroidTargetArchitectures: 2

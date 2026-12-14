@@ -37,20 +37,16 @@ namespace Holloway
                 Vector3 n = part.transform.TransformDirection(normals[i]);
                 float warm = Pool(Bench,point,n)*(point.z<.15f ? 1.03f : .095f);
                 warm += Pool(End,point,n)*(point.z>8.48f ? 1.2f : .03f);
-                warm += .32f*Pool(new Vector3(0,2.32f,-.74f),point,n);
-                warm += .39f*Pool(new Vector3(11.36f,2.42f,10),point,n);
                 float cold = Pool(Bay,point,n)*(point.x < -1.38f ? .36f : 1.1f);
                 if (point.z < 0 || point.x > 1.39f) cold *= .08f;
                 // Aperiodic, metre-scale variation baked into vertex colours, no extra sampler.
                 float patina = .78f+.36f*Mathf.PerlinNoise(18+point.x*.32f+point.y*.18f,23+point.z*.27f+point.y*.31f);
                 if (floor && n.y>.9f)
                 {
-                    // Contact shadows and a worn centre path, baked once, not a screen effect.
+                    // Retain only the contact shadows under the new furniture.
                     patina *= Contact(point,-1.5f,-2.85f,.54f,.4f)*Contact(point,-3.48f,5.97f,.55f,.42f)
                         *Contact(point,5.4f,5.52f,.95f,.44f)*Contact(point,-3.36f,-4.57f,.46f,1.02f)
                         *Contact(point,2.76f,-6.44f,.94f,.36f)*Contact(point,6,2.52f,2.42f,.36f);
-                    float lane = point.z<0 ? 0 : point.z<8.7f ? 1-Mathf.Abs(point.x) : 1-Mathf.Abs(point.z-10);
-                    patina *= 1+.23f*Mathf.Clamp01(lane);
                 }
                 float local = .11f/(1+(.58f*(point-new Vector3(-5.45f,1.45f,5.82f)).sqrMagnitude));
                 if (point.x > 12) local += .24f/(1+.43f*(point-new Vector3(16,1.8f,10)).sqrMagnitude);
@@ -67,8 +63,8 @@ namespace Holloway
                 // Contact falloff on the lower walls and the shadow bands cast by the ward screen.
                 if (Mathf.Abs(n.y)<.3f) patina*=.68f+.32f*Mathf.SmoothStep(0,1,point.y/.63f);
                 if (point.z< -3.16f && point.x>1.1f && point.x<1.6f) patina*=.74f;
-                colors[i] = new Color((.106f+warm+local*.62f+red)*patina,(.125f+.75f*warm+local+red*.23f)*patina,
-                    (.152f+.48f*warm+local*.88f+red*.08f)*patina,cold*patina);
+                colors[i] = new Color((.062f+warm+local*.62f+red)*patina,(.079f+.75f*warm+local+red*.23f)*patina,
+                    (.101f+.48f*warm+local*.88f+red*.08f)*patina,cold*patina);
             }
             mesh.colors32 = colors;
         }

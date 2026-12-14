@@ -4,13 +4,14 @@ namespace Holloway
 {
     public sealed class ChapterHud
     {
-        const float End = 7.4f;
+        const float End = 15.2f;
         static readonly string[] Lines = {
-            "Лазарет… Аои?",
-            "Три стука. Она просила не отвечать.",
-            "Где мой фонарь?"
+            "Холодно… Почему я на полу?",
+            "Лазарет. Аои притащила меня сюда?",
+            "Она просила не отвечать на стук.",
+            "Карман пуст. Куда делся фонарь?"
         };
-        static readonly float[] Cuts = { .45f, 2.46f, 5.25f, End };
+        static readonly float[] Cuts = { .85f, 4.02f, 7.57f, 11.8f, End };
         readonly Font face = Resources.Load<Font>("ChapterFont");
         readonly Chapter state;
         readonly PaperReader reader;
@@ -150,7 +151,9 @@ namespace Holloway
 
         void IntroOverlay()
         {
-            float dark=1-Mathf.SmoothStep(0,1,elapsed/1.24f);
+            float dark=1-Mathf.SmoothStep(0,1,elapsed/2.17f);
+            dark=Mathf.Max(dark,.89f*Mathf.SmoothStep(0,1,1-Mathf.Abs(elapsed-2.46f)/.32f));
+            dark=Mathf.Max(dark,.53f*Mathf.SmoothStep(0,1,1-Mathf.Abs(elapsed-8.54f)/.25f));
             if (skipping) dark=Mathf.Max(skipTime<.21f ? dark : 0,Mathf.SmoothStep(0,1,1-Mathf.Abs(skipTime-.21f)/.25f));
             GUI.color=new Color(0,0,0,dark);
             GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture);

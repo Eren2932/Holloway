@@ -18,16 +18,28 @@ namespace Holloway
             Ceiling = Map("Slab");
             Door = Map("Enamel");
             Rust = Map("Steel");
-            Trim = new Material(Rust) { name="Trim", color=new Color(.43f,.51f,.56f) };
-            Band = new Material(Wall) { name="Dado", color=new Color(.43f,.68f,.68f) };
-            Ochre = new Material(Wall) { name="Ochre", color=new Color(1.31f,.89f,.33f) };
             Wood = Map("Oak");
             Canvas = Map("Cotton");
             WardDoor = Map("Ward");
             Bulkhead = Map("Lock");
+
+            // Match the old diffuse levels in gamma space. Untinted lime clips under the 2.72 torch.
+            Wall.color = Grey(.70f);
+            Floor.color = Grey(.84f);
+            Ceiling.color = Grey(.58f);
+            Door.color = Bulkhead.color = Grey(.81f);
+            Rust.color = Grey(.51f);
+            Wood.color = Grey(.84f);
+            Canvas.color = Grey(.74f);
+            WardDoor.color = Grey(.72f);
+            Trim = new Material(Rust) { name="Trim", color=Rust.color*new Color(.38f,.43f,.46f) };
+            Band = new Material(Wall) { name="Dado", color=Wall.color*new Color(.42f,.63f,.61f) };
+            Ochre = new Material(Wall) { name="Ochre", color=Wall.color*new Color(1f,.66f,.24f) };
             Bulb = Glow(new Color(.95f,.80f,.58f), 1.8f);
             Lens = Glow(new Color(.86f,.94f,1f), 1.2f);
         }
+
+        static Color Grey(float level) => new Color(level,level,level);
 
         Material Map(string key)
         {

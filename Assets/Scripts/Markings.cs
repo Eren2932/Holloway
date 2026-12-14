@@ -10,8 +10,8 @@ namespace Holloway
         {
             var paint = new Material(m.Wall) { mainTexture = Load("Wayfinding",512) };
             var extra = new Material(m.Wall) { mainTexture = Load("Stations",512) };
-            paint.SetColor("_Glow",new Color(.069f,.065f,.05f));
-            extra.SetColor("_Glow",new Color(.069f,.065f,.05f));
+            paint.SetColor("_Glow",new Color(.048f,.046f,.034f));
+            extra.SetColor("_Glow",new Color(.048f,.046f,.034f));
             Plate(site,extra,2,new Vector3(11.879f,2.728f,10),-90);
             Plate(site,extra,3,new Vector3(2.76f,1.48f,-6.875f),0);
             Plate(site,extra,0,new Vector3(1.234f,1.65f,5.37f),-90);

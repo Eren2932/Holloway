@@ -5,14 +5,18 @@ namespace Holloway
 {
     public sealed class DoorInteractable : Interactable
     {
-        const float Width = 1.2f;
+        const float Width = 1.2f, FirstDuration = 2.25f;
+        internal const float Ajar = -14f;
+        internal const int OpenAngle = 92;
         SoundBank sound;
         AudioSource hinge, handle;
         PlayerController player;
         Chapter chapter;
         Transform lever;
-        bool terminal, wantsOpen, moving, blocked;
-        float angle, speed, swing = -89f, press, rattle;
+        bool terminal, wantsOpen, moving, blocked, first;
+        float angle, speed, swing = -OpenAngle, press, rattle, opening;
+        public bool Introducing { get; private set; }
+        public float Push => Introducing ? Mathf.Sin(Mathf.PI*opening/FirstDuration) : 0;
         public bool Locked => !chapter.CanOpen(terminal);
         public float Angle => angle;
         public float Depth(Vector3 point) => transform.parent.InverseTransformPoint(point).z;
@@ -27,7 +31,8 @@ namespace Holloway
             d.sound = bank;
             d.terminal = terminal;
             d.chapter = state;
-            d.angle = terminal ? 0 : -10;
+            d.first = !terminal;
+            d.angle = terminal ? 0 : Ajar;
             pivot.localRotation = Quaternion.Euler(0,d.angle,0);
             d.hinge = bank.Source(Node(pivot,"Pin",new Vector3(0,1,0)),true);
             d.handle = bank.Source(Node(pivot,"Latch",new Vector3(1.02f,1,0)),true);
@@ -60,6 +65,7 @@ namespace Holloway
 
         public override void Use()
         {
+            if (Introducing) return;
             if (Locked)
             {
                 if (rattle>0) return;
@@ -69,16 +75,23 @@ namespace Holloway
                 return;
             }
             if (press>.19f) return;
-            if (!wantsOpen && Mathf.Abs(angle)<.01f) swing = Depth(player.Body.position)>0 ? 89 : -89;
+            if (!wantsOpen && Mathf.Abs(angle)<.01f) swing = Depth(player.Body.position)>0 ? OpenAngle : -OpenAngle;
             wantsOpen = !wantsOpen;
             blocked = false;
             moving = true;
             speed = rattle = 0;
-            press = .36f;
             handle.PlayOneShot(sound.Latch,.37f);
             hinge.Stop();
-            hinge.pitch = terminal ? .81f : 1.03f;
-            hinge.PlayOneShot(sound.Hinge,.57f);
+            if (first)
+            {
+                first = false;
+                Introducing = true;
+                hinge.pitch = .54f;
+                return;
+            }
+            press = .36f;
+            hinge.pitch = Random.Range(.91f,1.08f);
+            hinge.PlayOneShot(sound.Hinge,.67f);
         }
 
         // Squared distance from capsule axis to the rotated leaf and handle envelopes.
@@ -108,8 +121,21 @@ namespace Holloway
             }
             if (!moving || press>.26f) return;
             float goal = wantsOpen ? swing : 0;
-            float next = Mathf.SmoothDamp(angle,goal,ref speed,terminal ? .21f : .155f,205,dt);
-            if (Mathf.Abs(goal-next)<.12f) next = goal;
+            float next;
+            if (Introducing)
+            {
+                float before = opening;
+                opening = Mathf.Min(FirstDuration,opening+dt);
+                if (before < .26f && opening >= .26f) hinge.PlayOneShot(sound.Hinge,.61f);
+                float grip = Mathf.SmoothStep(0,1,opening/.27f)*(1-Mathf.SmoothStep(0,1,(opening-.55f)/.39f));
+                lever.localRotation = Quaternion.Euler(0,0,24*grip);
+                next = Mathf.SmoothStep(Ajar,goal,Mathf.InverseLerp(.26f,FirstDuration,opening));
+            }
+            else
+            {
+                next = Mathf.SmoothDamp(angle,goal,ref speed,.245f,145,dt);
+                if (Mathf.Abs(goal-next)<.09f) next = goal;
+            }
             int slices = Mathf.Max(1,Mathf.CeilToInt(Mathf.Abs(next-angle)*2));
             float start = angle, radius = player.Capsule.radius+.014f;
             var point = transform.parent.InverseTransformPoint(player.Body.position)-transform.localPosition;
@@ -122,6 +148,12 @@ namespace Holloway
                 if (clearance < radius*radius && clearance < previous)
                 {
                     speed = 0;
+                    // Resume from the actual angle, never catch up a blocked timed swing.
+                    if (Introducing)
+                    {
+                        Introducing = false;
+                        lever.localRotation = Quaternion.identity;
+                    }
                     // Closing into the player reopens; never push or freeze the controller.
                     if (!wantsOpen) wantsOpen = true;
                     else blocked = true;
@@ -135,6 +167,7 @@ namespace Holloway
             {
                 speed = 0;
                 moving = false;
+                Introducing = false;
                 handle.PlayOneShot(sound.Latch,wantsOpen ? .24f : .67f);
             }
         }
