@@ -6,7 +6,6 @@ namespace Holloway
     public sealed partial class PassageWorld
     {
         Transform nameTag,returned,sato,orange,roll,ptt,needle,routeLamp,transmit,receive;
-        Material shimmer;
         void Bench(float x,float z,bool rails)
         {
             var b=Node(hall,rails ? "Stretcher bed" : "Family bench",V(x,0,z));
@@ -31,7 +30,7 @@ namespace Holloway
         }
         void BuildHall()
         {
-            Box(hall,"Subfloor",V(9.925f,-.1f,10),V(12.85f,.2f,12.6f),m.Floor,true);
+            Box(hall,"Subfloor",V(9.925f,-.1f,10),V(12.85f,.2f,12.6f),m.Hall,true);
             Box(hall,"Soffit",V(9.925f,3.64f,10),V(12.85f,.2f,12.6f),m.Ceiling,true);
             Box(hall,"Plaster",V(3.57f,1.77f,10),V(.14f,3.54f,12.6f),m.Wall,true);
             Box(hall,"Header",V(16.25f,3,10),V(.2f,1.1f,12.6f),m.Band,true);
@@ -42,7 +41,7 @@ namespace Holloway
                 if (j<0)
                 {
                 Box(hall,"Plaster",V(9.925f,1.77f,10+6.21f*j),V(12.85f,3.54f,.18f),m.Wall,true);
-                Box(hall,"Scuffed dado",V(9.93f,.574f,10+6.1f*j),V(12.84f,1.15f,.075f),m.Band);
+                Box(hall,"Scuffed dado",V(9.93f,.574f,10+6.1f*j),V(12.84f,1.15f,.075f),m.Tile);
                 Box(hall,"Chair rail",V(9.93f,1.16f,10+6.07f*j),V(12.84f,.045f,.062f),m.Wood);
                 }
                 else NorthPartition();
@@ -56,9 +55,6 @@ namespace Holloway
             }
             Ink(hall,8,V(3.77f,2.774f,10),2.48f,.488f,90);
             Hot(hall,Target.Door,V(3.99f,1.17f,10),V(.21f,1.92f,2.43f));
-            shimmer=new Material(m.Trim){color=new Color(.16f,.32f,.37f)};
-            for(int i=0;i<8;i++)
-                Box(hall,"Water tongue",V(3.96f+i*.121f,.004f,10+.16f*Mathf.Sin(i)),V(.254f,.006f,1.92f-i*.21f),shimmer).localRotation=Quaternion.Euler(0,i*13,0);
             Ink(hall,7,V(6.95f,.128f,10.885f),.616f,.167f,180);
             Hot(hall,Target.Rails,V(6.95f,.262f,10.87f),V(.85f,.44f,.27f));
             Box(hall,"Speaker box",V(8.71f,.219f,8.45f),V(.44f,.281f,.61f),m.Trim);
@@ -98,7 +94,10 @@ namespace Holloway
             Ink(hall,19,V(5.73f,2.637f,15.985f),1.466f,.312f,180);
             Hot(hall,Target.Coats,V(5.73f,1.15f,15.815f),V(1.611f,2.1f,.147f));
             Kiosk();
+            StationLight.Arrivals(hall);
+            Waterlines.Arrivals(hall,m);
             LightBake.Finish(hall,true,cloakGate,nameTag,returned,sato,orange,roll,ptt,needle,routeLamp,transmit,receive);
+            WaterSurface.Seep(hall,m);
         }
         void Kiosk()
         {
@@ -172,7 +171,6 @@ namespace Holloway
             Show(transmit,talking); Show(receive,!talking);
             ptt.localPosition=V(12.975f,talking?1.104f:1.218f,5.61f);
             needle.localRotation=Quaternion.Euler(0,0,talking ? -36 : p.Step==Beat.Coast ? -15+18*Mathf.Sin(18*t) : 39);
-            shimmer.SetColor("_Glow",new Color(.049f,.097f,.123f)*(.88f+.12f*Mathf.Sin(2.7f*t)));
         }
     }
 }

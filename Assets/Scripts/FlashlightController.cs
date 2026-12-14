@@ -14,14 +14,14 @@ namespace Holloway
         Vector3 origin;
         Quaternion initial, lag;
         float equip, flicker, drop;
-        LampShadow shadow;
+        float power = 1.1f;
+
         bool triggered, lit;
         public bool Owned { get; private set; }
         public bool Stowed { get; private set; }
         public bool SwitchOn => lit;
         public bool Lit => lit && !Stowed;
         public Transform Eye => rig.Eye;
-        public void DisposeBeam() { shadow?.Release(); }
         public void Stow(bool hidden,bool immediate=false)
         {
             if (!Owned || Stowed==hidden) return;
@@ -30,8 +30,6 @@ namespace Holloway
             else button.PlayOneShot(click,.24f);
             if (!hidden) hand.gameObject.SetActive(true);
             beam.enabled=lens.enabled=Lit;
-            if (hidden) shadow.Disable();
-            PublishBeam();
             if (drop>=1 && hidden) hand.gameObject.SetActive(false);
         }
         public override string Prompt => "Взять фонарик";
@@ -43,13 +41,12 @@ namespace Holloway
             f.rig = rig;
             f.hand = Parts.Node(rig.Eye,"Wrist",Vector3.zero);
             var axis = new Vector3(90,0,0);
-            var rubber=new Material(m.Trim){ color=new Color(.17f,.2f,.21f) };
-            rubber.SetColor("_Glow",new Color(.024f,.029f,.031f));
-            rubber.SetFloat("_Glint",.045f);
+            var rubber=new Material(m.Rubber){ color=new Color(.47f,.51f,.53f) };
+            rubber.Emit(new Color(.024f,.029f,.031f));
             var alloy=new Material(m.Rust){color=new Color(.45f,.49f,.5f)};
-            alloy.SetColor("_Glow",new Color(.05f,.059f,.062f));
+            alloy.Emit(new Color(.05f,.059f,.062f));
             var stripe=new Material(m.Ochre){color=new Color(.68f,.46f,.18f)};
-            stripe.SetColor("_Glow",new Color(.13f,.081f,.025f));
+            stripe.Emit(new Color(.13f,.081f,.025f));
             Parts.Tube(body,"Sleeve",new Vector3(0,0,-.033f),.036f,.225f,axis,rubber);
             for (int i=0;i<12;i++)
             {
@@ -72,14 +69,19 @@ namespace Holloway
             f.beam = source.gameObject.AddComponent<Light>();
             f.beam.type = LightType.Spot;
             f.beam.intensity = 1.1f;
-            f.beam.range = 6;
-            f.beam.spotAngle = 56;
-            f.beam.innerSpotAngle = 10;
-            f.beam.shadows = LightShadows.None;
-            f.beam.cullingMask = 0; // Parameters feed our single pass, no extra Unity light passes.
+            f.beam.range = 12;
+            f.beam.spotAngle = 51;
+            f.beam.innerSpotAngle = 28;
+            f.beam.color = new Color32(255,244,224,255);
+            f.beam.shadows = LightShadows.Soft;
+            f.beam.shadowStrength = 1; // Prevent flashlight bleed beyond closed leaves.
+            f.beam.shadowNearPlane = .065f;
+            f.beam.shadowBias = .45f;
+            f.beam.shadowNormalBias = .32f;
+            f.beam.renderMode = LightRenderMode.ForcePixel;
+            f.beam.cullingMask = ~0;
+            f.beam.gameObject.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalLightData>().usePipelineSettings = false;
             f.lens.enabled = f.beam.enabled = false;
-            f.shadow = new LampShadow(source);
-            f.PublishBeam();
             f.button = sound.Source(rig.Eye,false);
             f.click = sound.Click;
             return f;
@@ -95,7 +97,8 @@ namespace Holloway
             initial = transform.rotation;
             lag = rig.Eye.rotation;
             transform.SetParent(hand,true);
-            // Set after LightBake has created combined child meshes. Do not cast a self-shadow.
+            // The light sits just ahead of the lens. Do not cast the wrist onto the room.
+            LightBake.NoCast(hand);
             foreach (var obj in hand.GetComponentsInChildren<Transform>(true)) obj.gameObject.layer=2;
             button.PlayOneShot(click,.57f);
         }
@@ -112,18 +115,6 @@ namespace Holloway
                 button.Stop();
                 Tick(.02f,rig.Eye.position,false);
             }
-        }
-
-        // One real spotlight drives the single-pass diffuse shader. No extra light pass.
-        void PublishBeam()
-        {
-            var t = beam.transform;
-            Vector3 p = t.position, a = t.forward;
-            float outside = Mathf.Cos(beam.spotAngle*Mathf.Deg2Rad*.5f);
-            float inside = Mathf.Cos(beam.innerSpotAngle*Mathf.Deg2Rad*.5f);
-            Shader.SetGlobalVector("_TorchOrigin",new Vector4(p.x,p.y,p.z,Lit?beam.intensity:0));
-            Shader.SetGlobalVector("_TorchAxis",new Vector4(a.x,a.y,a.z,1/(beam.range*beam.range)));
-            Shader.SetGlobalVector("_TorchCone",new Vector4(outside,1/Mathf.Max(.01f,inside-outside),0,0));
         }
 
         public void Tick(float dt, Vector3 feet, bool toggle)
@@ -165,10 +156,18 @@ namespace Holloway
             transform.position = Vector3.Lerp(origin,hand.position,mix)+Vector3.up*(.12f*Mathf.Sin(mix*Mathf.PI));
             transform.rotation = Quaternion.Slerp(initial,hand.rotation,mix);
             float flutter = flicker>0 ? 1-.39f*Mathf.Pow(Mathf.Abs(Mathf.Sin(flicker*31)),6) : 1;
-            beam.range = Mathf.Lerp(6,16,mix);
-            beam.intensity = Mathf.Lerp(1.1f,2.24f,mix)*flutter;
-            PublishBeam();
-            if (Lit) shadow.Draw(beam.transform); else shadow.Disable();
+            if (!Lit) return;
+            // URP attenuates by distance squared. Reduce output near the first solid surface,
+            // including when restored or drawn at arm's length. Ignore pick-up triggers.
+            var emitter=beam.transform;
+            float target=5.6f;
+            if (Physics.SphereCast(emitter.position,.045f,emitter.forward,out var front,2.15f,1,QueryTriggerInteraction.Ignore))
+            {
+                float d=front.distance+.045f;
+                target=Mathf.Min(target,.055f+1.52f*d*d);
+            }
+            power=target<power ? target : Mathf.MoveTowards(power,target,dt*17);
+            beam.intensity=power*flutter*Mathf.Lerp(.54f,1,mix);
         }
     }
 }

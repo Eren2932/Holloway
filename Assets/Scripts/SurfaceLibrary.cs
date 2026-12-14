@@ -4,60 +4,51 @@ namespace Holloway
 {
     public sealed class SurfaceLibrary
     {
-        readonly Shader diffuse;
         public readonly Material Wall, Floor, Ceiling, Door, Rust, Trim, Band, Ochre, Bulb, Lens;
-        public readonly Material Wood, Canvas, WardDoor, Bulkhead;
-        public static readonly string[] Maps = { "Lime", "Floor", "Slab", "Enamel", "Steel", "Oak", "Cotton", "Ward", "Lock" };
-
+        public readonly Material Wood, Canvas, WardDoor, Bulkhead, Tile, Hall, Rubber, Tread, Paper, Brine, Wash;
+        public static readonly string[] Maps = {
+            "Lime", "Floor", "Slab", "Enamel", "Steel", "Oak", "Cotton", "Ward", "Lock", "Trim",
+            "Dado", "Ochre", "Bulb", "Lens", "Tile", "Hall", "Rubber", "Tread", "Paper", "Brine", "Wash"
+        };
         public SurfaceLibrary()
         {
-            diffuse = Resources.Load<Shader>("HollowayDiffuse");
-            if (!diffuse) throw new System.InvalidOperationException("Mobile shader missing");
-            Wall = Map("Lime");
-            Floor = Map("Floor");
-            Ceiling = Map("Slab");
-            Door = Map("Enamel");
-            Rust = Map("Steel");
-            Wood = Map("Oak");
-            Canvas = Map("Cotton");
-            WardDoor = Map("Ward");
-            Bulkhead = Map("Lock");
-
-            // Specular strength is separate from albedo. Broad wet-film highlights on deck plates.
-            Rust.SetFloat("_Glint",.33f);
-            Floor.SetFloat("_Glint",.21f);
-            Door.SetFloat("_Glint",.18f);
-            Wood.SetFloat("_Glint",.067f);
-            Bulkhead.SetFloat("_Glint",.24f);
-            Wall.color = Grey(.70f);
-            Floor.color = Grey(.84f);
-            Ceiling.color = Grey(.58f);
-            Door.color = Bulkhead.color = Grey(.71f);
-            Rust.color = Grey(.51f);
-            Wood.color = Grey(.84f);
-            Canvas.color = Grey(.74f);
-            WardDoor.color = Grey(.72f);
-            Trim = new Material(Rust) { name="Trim", color=Rust.color*new Color(.38f,.43f,.46f) };
-            Band = new Material(Wall) { name="Dado", color=Wall.color*new Color(.42f,.63f,.61f) };
-            Ochre = new Material(Wall) { name="Ochre", color=Wall.color*new Color(1f,.66f,.24f) };
-            Bulb = Glow(new Color(.95f,.80f,.58f), 1.8f);
-            Lens = Glow(new Color(.86f,.94f,1f), 1.2f);
+            Wall = Map("Lime"); Floor = Map("Floor"); Ceiling = Map("Slab");
+            Door = Map("Enamel"); Rust = Map("Steel"); Wood = Map("Oak"); Canvas = Map("Cotton");
+            WardDoor = Map("Ward"); Bulkhead = Map("Lock"); Trim = Map("Trim"); Band = Map("Dado");
+            Ochre = Map("Ochre"); Bulb = Map("Bulb"); Lens = Map("Lens"); Tile = Map("Tile");
+            Hall = Map("Hall"); Rubber = Map("Rubber"); Tread = Map("Tread");
+            Paper = Map("Paper"); Brine = Map("Brine"); Wash = Map("Wash");
         }
-
-        static Color Grey(float level) => new Color(level,level,level);
-
-        Material Map(string key)
+        static Material Map(string key)
         {
-            var tex = Resources.Load<Texture2D>("Surfaces/"+key);
-            if (!tex) throw new System.InvalidOperationException("Missing surface: "+key);
-            return new Material(diffuse) { name=key, mainTexture=tex };
+            var mat = Resources.Load<Material>("Finishes/"+key);
+            if (!mat || !mat.shader || !mat.shader.isSupported)
+                throw new System.InvalidOperationException("Holloway: missing or unsupported URP finish "+key);
+            return mat;
         }
-
-        Material Glow(Color color, float intensity)
+        public Material Print(Texture2D ink)
         {
-            var material = new Material(diffuse) { color = color };
-            material.SetColor("_Glow", color * intensity);
-            return material;
+            var copy = new Material(Paper) { name = ink.name };
+            copy.SetTexture("_BaseMap",ink);
+            copy.SetTexture("_EmissionMap",ink); // keep ink legible, never add flat white over lettering
+            return copy;
+        }
+        public static Texture2D Image(string path)
+        {
+            var image = Resources.Load<Texture2D>(path);
+            if (!image) throw new System.InvalidOperationException("Holloway: missing image "+path);
+            return image;
+        }
+    }
+
+    // Only call on per-instance copies, never change the shared Resources assets in Play Mode.
+    static class SurfaceLight
+    {
+        static readonly int Emission = Shader.PropertyToID("_EmissionColor");
+        public static void Emit(this Material instance, Color linear)
+        {
+            if (!instance.IsKeywordEnabled("_EMISSION")) instance.EnableKeyword("_EMISSION");
+            instance.SetColor(Emission,linear);
         }
     }
 }

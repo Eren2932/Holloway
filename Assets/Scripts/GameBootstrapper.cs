@@ -54,6 +54,7 @@ namespace Holloway
             overlay=new PassageView(chapter.Next,world.Sheet);
             LightBake.Finish(site);
             Physics.SyncTransforms();
+            StationLight.Install(rig.View);
             // Settle before the first visible frame, not on the first joystick tap.
             player.Capsule.Move(Vector3.down*.09f);
             input = new TouchControls();
@@ -101,7 +102,8 @@ namespace Holloway
                 chapter.Resume(bits);
             ready=true;
             foreach (var item in floor.Items) item.RestoreUsed();
-            floor.Indicator.SetColor("_Glow",new Color(.11f,.84f,.49f));
+            StationLight.Unlock();
+            floor.Indicator.Emit(new Color(.082f,1.84f,.61f));
             cues.Resume();
             storyHud.Resume(rig);
             var next=chapter.Next;
@@ -251,7 +253,8 @@ namespace Holloway
             if (!ready && chapter.Ready)
             {
                 ready=true;
-                floor.Indicator.SetColor("_Glow",new Color(.11f,.84f,.49f));
+                StationLight.Unlock();
+                floor.Indicator.Emit(new Color(.082f,1.84f,.61f));
                 air.Surge();
             }
             if (!world.Upper) cues.Tick(chapter,feet,torch.Owned && torch.Lit,dt);
@@ -265,6 +268,7 @@ namespace Holloway
         void LateUpdate()
         {
             if (paused || input==null) return;
+            StationLight.Update(rig.Eye.position,Time.deltaTime);
             float dt=Mathf.Min(Time.deltaTime,.05f);
             speech.Sync(chapter,storyHud,overlay.Choosing || overlay.Modal || chapter.Reading,dt);
             air.MixVoice(speech.Talking,dt);
@@ -282,7 +286,7 @@ namespace Holloway
 
         void OnDestroy()
         {
-            if (torch) torch.DisposeBeam();
+            StationLight.Release();
             Time.timeScale = 1;
             AudioListener.pause = false;
         }

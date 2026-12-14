@@ -45,15 +45,13 @@ namespace Holloway.Editor
         [MenuItem("Holloway/Check passage logic")]
         public static void Verify()
         {
-            foreach (string k in new[]{"PassagePrint","StationFoley"})
-            {
-                var file=AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Resources/"+k+".bytes");
-                Check(file && file.bytes.Length==(k=="PassagePrint" ? 3145728 : 662382),k);
-            }
-            foreach (string key in new[]{"TideSigns","TideFoley","TidePrint"})
+            RenderGuard.Print("PassagePrint",1024,1024);
+            RenderGuard.Print("TidePrint",1024,1024);
+            RenderGuard.Print("TideSigns",512,512);
+            foreach (string key in new[]{"StationFoley","TideFoley"})
             {
                 var file=AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Resources/"+key+".bytes");
-                Check(file && file.bytes.Length==(key=="TidePrint"?3145728:key=="TideSigns"?786432:524790),key);
+                Check(file && file.bytes.Length==(key=="StationFoley"?662382:524790),key);
             }
             float last=0;
             for(int k=0;k<=1900;k++)

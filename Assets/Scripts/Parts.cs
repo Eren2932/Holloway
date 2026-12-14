@@ -6,6 +6,7 @@ namespace Holloway
 {
     public static class Parts
     {
+        internal const float HallRepeat=2.1f;
         public static Transform Node(Transform parent, string name, Vector3 pos, float yaw = 0)
         {
             var t = new GameObject(name).transform;
@@ -27,16 +28,20 @@ namespace Holloway
             float seed = Mathf.Repeat(w.x*.7548777f+w.z*.5698403f+w.y*.387f,1);
             bool slab = name=="Subfloor" || name=="Soffit";
             bool wall = name=="Plaster" || name=="Scuffed dado";
-            float density = wall ? .217f+.052f*seed : .48f+.18f*seed;
-            if (mat.name=="Oak") density=.44f+.047f*seed;
+            // Metres per repeat. Sheet UVs are replaced by the designers after Box returns.
+            float metres = mat.name=="Tile" ? 2.15f : mat.name=="Hall" ? HallRepeat :
+                mat.name=="Tread" ? 1.6f : mat.name=="Floor" ? 3.35f :
+                mat.name=="Lime" ? 2.95f : mat.name=="Slab" ? 3.65f :
+                mat.name=="Oak" ? 1.65f : mat.name=="Cotton" ? .63f :
+                mat.name=="Steel" || mat.name=="Trim" ? .84f : 1.38f;
+            float density=1/metres;
             var offset = new Vector2(Mathf.Repeat(w.x*.31f+w.z*.19f,1),Mathf.Repeat(w.y*.67f+w.z*.43f+seed,1));
-            float grid = slab ? .4f : wall ? .54f : .82f;
-            // A coarse grid only on broad faces keeps interpolated light pools smooth.
+            // No vertex-light grid: Lit evaluates point lights and the cone per pixel.
+            const int nx=1, ny=1;
             for (int d=0;d<3;d++)
             for (int side=-1;side<=1;side+=2)
             {
                 int a=(d+1)%3, b=(d+2)%3;
-                int nx = Mathf.CeilToInt(size[a]/grid), ny = Mathf.CeilToInt(size[b]/grid);
                 int first = vertices.Count;
                 for (int y=0;y<=ny;y++)
                 for (int x=0;x<=nx;x++)
@@ -49,10 +54,14 @@ namespace Holloway
                     Vector2 plane = d==0 ? new Vector2(v.z,v.y) : d==1 ? new Vector2(v.x,v.z) : new Vector2(v.x,v.y);
                     Vector2 tex = offset+plane*density;
                     if (slab && d==1)
-                        tex = new Vector2(v.x+w.x,v.z+w.z)*(name=="Subfloor" ? .125f : .1818f);
-                    else if (wall && d==2)
-                        tex = new Vector2(offset.x+v.x*side*density,offset.y+(w.y+v.y)*density);
-                    else if (name=="Leaf" && d==2)
+                        tex = new Vector2(v.x+w.x,v.z+w.z)*density;
+                    else if (wall && d!=1)
+                    {
+                        var pt=t.TransformPoint(v);
+                        var normal=t.TransformDirection(d==0 ? Vector3.right : Vector3.forward);
+                        tex=new Vector2(Mathf.Abs(normal.x)>.5f ? pt.z : pt.x,pt.y)*density;
+                    }
+                    else if ((name=="Leaf" || name=="Cloakroom") && d==2)
                         tex = new Vector2(.5f+v.x/size.x,.5f+v.y/size.y);
                     uv.Add(tex);
                     if (x==nx || y==ny) continue;
@@ -77,21 +86,25 @@ namespace Holloway
             int sides = radius>=.15f ? 20 : radius>=.035f ? 12 : 8;
             var mesh = new Mesh { name = name };
             var verts = new Vector3[4*sides+2];
+            var normals = new Vector3[verts.Length];
             var uv = new Vector2[verts.Length];
             var triangles = new List<int>(96);
             for (int i=0;i<=sides;i++)
             {
-                float a = 2*Mathf.PI*i/sides;
-                var edge = new Vector3(Mathf.Cos(a),0,Mathf.Sin(a))*radius;
+                float a = i==sides ? 0 : 2*Mathf.PI*i/sides;
+                var radial = new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));
+                var edge = radial*radius;
                 for (int j=0;j<2;j++)
                 {
                     int n = i*2+j;
                     verts[n] = edge+Vector3.up*((j-.5f)*length);
-                    uv[n] = new Vector2(i/(float)sides, j*length*.61f+t.position.y*.33f);
+                    normals[n] = radial; // identical on both sides of the UV seam
+                    uv[n] = new Vector2(i/(float)sides*Mathf.Max(1,Mathf.Round(2*Mathf.PI*radius/.84f)), j*length/.84f+t.position.y*.33f);
                     if (i<sides)
                     {
                         int cap = n+2*(sides+1);
                         verts[cap] = verts[n];
+                        normals[cap] = j==0 ? Vector3.down : Vector3.up;
                         uv[cap] = new Vector2(edge.x,edge.z);
                     }
                 }
@@ -105,6 +118,7 @@ namespace Holloway
                 }
             }
             mesh.vertices = verts;
+            mesh.normals = normals;
             mesh.uv = uv;
             mesh.triangles = triangles.ToArray();
             Attach(t,mesh,mat);
@@ -119,12 +133,12 @@ namespace Holloway
 
         static void Attach(Transform t, Mesh mesh, Material mat)
         {
-            mesh.RecalculateNormals();
+            if (!mesh.HasVertexAttribute(VertexAttribute.Normal)) mesh.RecalculateNormals();
             t.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
             var r = t.gameObject.AddComponent<MeshRenderer>();
             r.sharedMaterial = mat;
-            r.shadowCastingMode = ShadowCastingMode.Off;
-            r.receiveShadows = false;
+            r.shadowCastingMode = ShadowCastingMode.On;
+            r.receiveShadows = true;
             r.lightProbeUsage = LightProbeUsage.Off;
             r.reflectionProbeUsage = ReflectionProbeUsage.Off;
         }

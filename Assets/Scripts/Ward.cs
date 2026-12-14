@@ -28,7 +28,7 @@ namespace Holloway
             Tube(stand,"Pole",Vector3.up,.019f,2,Vector3.zero,m.Rust);
             Tube(stand,"Base",Vector3.up*.04f,.21f,.08f,Vector3.zero,m.Trim);
             Tube(stand,"Hook",Vector3.up*2,.014f,.44f,new Vector3(0,0,90),m.Rust);
-            Box(stand,"Saline",new Vector3(.15f,1.86f,0),new Vector3(.135f,.26f,.065f),m.Wall);
+            Box(stand,"Saline",new Vector3(.15f,1.86f,0),new Vector3(.135f,.26f,.065f),m.Paper);
             Tube(stand,"Line",new Vector3(.15f,1.23f,0),.005f,1,Vector3.zero,m.Trim);
             ServiceDetails.Rack(t,m,new Vector3(-3.04f,0,-.55f),180);
             // Opaque folded privacy screen. One continuous collision shape.
@@ -69,7 +69,7 @@ namespace Holloway
         {
             var baseT = Node(t,"Emergency light",pos,yaw);
             var red = new Material(m.Bulb);
-            red.SetColor("_Glow",new Color(.96f,.082f,.018f));
+            red.Emit(new Color(2.85f,.052f,.012f));
             Box(baseT,"Mount",Vector3.zero,new Vector3(.48f,.21f,.12f),m.Trim);
             Box(baseT,"Glass",Vector3.forward*.071f,new Vector3(.41f,.13f,.072f),red);
             for (int i=-2;i<=2;i++) Box(baseT,"Cage",new Vector3(i*.08f,0,.114f),new Vector3(.012f,.188f,.015f),m.Rust);

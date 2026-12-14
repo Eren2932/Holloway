@@ -7,11 +7,15 @@ PlayerSettings:
   productGUID: 3eac2a27c1ea40c98db5b54cd63a03fc
   companyName: Holloway
   productName: Holloway
-  bundleVersion: 0.6.0
+  bundleVersion: 0.6.1
   overrideDefaultApplicationIdentifier: 1
   applicationIdentifier:
     Android: com.nur.holloway
-  AndroidBundleVersionCode: 10
+    iPhone: com.nur.holloway
+  AndroidBundleVersionCode: 11
+  buildNumber:
+    iPhone: 11
+  iOSTargetOSVersionString: 13.0
   AndroidMinSdkVersion: 24
   AndroidTargetSdkVersion: 34
   AndroidTargetArchitectures: 2
@@ -29,9 +33,10 @@ PlayerSettings:
   useOSAutorotation: 1
   runInBackground: 0
   usePlayerLog: 1
-  m_ActiveColorSpace: 0
+  m_ActiveColorSpace: 1
   scriptingBackend:
     Android: 1
+    iPhone: 1
   managedStrippingLevel:
     Android: 1
   stripEngineCode: 0

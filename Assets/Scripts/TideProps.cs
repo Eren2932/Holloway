@@ -8,7 +8,7 @@ namespace Holloway
         readonly Transform[] coat=new Transform[7],arm=new Transform[7],cuff=new Transform[7];
         readonly float[] cloth=new float[14], impulse=new float[14];
         Transform sea,froth,pail,eyeBelow,meterBelow,spout,lace,routeStrip,drips;
-        Material foam,water,eyeArt;
+        Material eyeArt;
         // Open elliptical shells: corrugated outer skin, darker lining, no caps across the cuffs.
         Transform Oilskin(Transform root,string name,float length,float width,float depth,Material material,bool torso)
         {
@@ -37,8 +37,8 @@ namespace Holloway
         }
         void HangCoats()
         {
-            var rubber=Copy(m.Door,new Color(.33f,.48f,.39f),.039f);rubber.SetFloat("_Glint",.26f);
-            var yellow=Copy(m.Canvas,new Color(.7f,.42f,.089f),.05f);yellow.SetFloat("_Glint",.27f);
+            var rubber=Copy(m.Rubber,new Color(.44f,.59f,.51f),.039f);
+            var yellow=Copy(m.Canvas,new Color(.7f,.42f,.089f),.05f);yellow.SetFloat("_Smoothness",.92f);
             float[] z={17.24f,19.36f,20.53f,16.91f,19.27f,20.18f,21.04f};
             for(int i=0;i<7;i++)
             {
@@ -106,7 +106,7 @@ namespace Holloway
             foreach (var span in new[]{new Vector2(7.5f,9.6f),new Vector2(12.55f,14.15f),new Vector2(18.7f,20.4f),new Vector2(23.5f,25)})
             {
                 float x=(span.x+span.y)/2;
-                Box(wing,"Subfloor",V(x,-.063f,17.97f),V(span.y-span.x,.15f,3.34f),m.Floor);
+                Box(wing,"Subfloor",V(x,-.063f,17.97f),V(span.y-span.x,.15f,3.34f),m.Tread);
                 for(int j=-1;j<=1;j+=2) Box(wing,"Safe edge",V(x+j*((span.y-span.x)*.5f-.05f),.016f,17.97f),V(.076f,.008f,3.31f),m.Ochre);
             }
             for(int i=0;i<131;i++)
@@ -125,18 +125,8 @@ namespace Holloway
                 Box(wing,"Rib",V(x,2.64f,19.18f),V(.176f,.4f,1.02f),m.Trim);
                 Plate(wing,"Wave",V(x,1.862f,19.667f),1.43f,.22f,180,4);
             }
-            water=Copy(m.Door,new Color(.147f,.334f,.367f),.21f);water.SetFloat("_Glint",.88f);
-            foam=Copy(m.Canvas,new Color(.63f,.81f,.81f),.63f);
-            sea=Moving(Node(wing,"Breaking water",V(16.25f,-.58f,17.97f)));
-            froth=Moving(Node(wing,"Foam",V(16.25f,-.48f,19.053f)));
-            foreach (var reach in new[]{new Vector2(9.6f,12.55f),new Vector2(14.15f,18.7f),new Vector2(20.4f,23.5f)})
-            for(int i=0;i<16;i++)
-            {
-                float w=(reach.y-reach.x)/16;
-                float x=reach.x+(i+.5f)*w-16.25f;
-                Box(sea,"Swell",V(x,.022f*Mathf.Sin(3.7f*i),0),V(w+.014f,.13f,3.34f),water).localRotation=Quaternion.Euler(0,0,7*Mathf.Sin(i));
-                Box(froth,"Foam",V(x,.055f*Mathf.Sin(i),.091f*Mathf.Cos(i)),V(w+.008f,.122f,.23f),foam).localRotation=Quaternion.Euler(0,0,9*Mathf.Cos(i));
-            }
+            sea=Node(wing,"Breaking water",V(16.25f,-.58f,17.97f));
+            froth=Node(wing,"Foam",V(16.25f,-.48f,19.053f));
             pail=Moving(Node(wing,"Pail",V(10.68f,.19f,18.19f)));
             Tube(pail,"Pail",Vector3.zero,.178f,.362f,Vector3.zero,m.Rust);
             Tube(pail,"Lip",V(0,.17f,0),.19f,.034f,Vector3.zero,m.Ochre);
@@ -165,7 +155,7 @@ namespace Holloway
             Hot(wing,Target.Crank,V(24.02f,1.178f,18.947f),V(1.12f,1.063f,.266f));
             routeStrip=Moving(Box(wing,"Feed confirmed",V(11.69f,2.404f,5.336f),V(1.26f,.028f,.027f),m.Lens));
             drips=Moving(Node(wing,"Droplets",V(24.23f,1.19f,19.27f)));
-            for(int i=0;i<4;i++) Tube(drips,"Drop",V(0,i*.068f,0),.011f,.029f,Vector3.zero,foam);
+            for(int i=0;i<4;i++) Tube(drips,"Drop",V(0,i*.068f,0),.011f,.029f,Vector3.zero,m.Brine);
         }
     }
 }

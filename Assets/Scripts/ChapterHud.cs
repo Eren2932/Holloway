@@ -43,21 +43,15 @@ namespace Holloway
         {
             state=chapter;
             this.reader=reader;
-            leaf=Icon(false);
-            dismiss=Icon(true);
+            leaf=SurfaceLibrary.Image("HUD/Leaf");
+            dismiss=SurfaceLibrary.Image("HUD/Dismiss");
             typeset=new string[Chapter.Pages.Length];
             for (int i=0; i<typeset.Length; i++) typeset[i]=Chapter.Pages[i];
             Accent(Item.Memo,"за ширмой, под красной лампой");
             Accent(Item.Evacuation,"Ключ оставляю рядом с приказом");
             Accent(Item.Warning,"позвонил Куросава");
             Accent(Item.Dispatch,"Вызов с уровня -2");
-            shade=new Texture2D(64,32,TextureFormat.RGBA32,false) { wrapMode=TextureWrapMode.Clamp };
-            for (int y=0;y<32;y++) for (int x=0;x<64;x++)
-            {
-                float a=Mathf.Sin(x*Mathf.PI/63)*Mathf.Sin(y*Mathf.PI/31);
-                shade.SetPixel(x,y,new Color(0,0,0,Mathf.Clamp01(a*1.6f)));
-            }
-            shade.Apply(false,true);
+            shade=SurfaceLibrary.Image("HUD/Shade");
         }
 
         public void Resume(CameraRig rig)
@@ -185,29 +179,6 @@ namespace Holloway
         {
             int i=(int)item;
             typeset[i]=typeset[i].Replace(key,"<color=#E2D29D>"+key+"</color>");
-        }
-
-        // Compact line icons, independent of the Android system font.
-        static Texture2D Icon(bool cross)
-        {
-            var tex=new Texture2D(64,64,TextureFormat.RGBA32,true) { wrapMode=TextureWrapMode.Clamp };
-            for (int y=0;y<64;y++) for (int x=0;x<64;x++)
-            {
-                bool mark;
-                if (cross) mark=x>=11 && x<=52 && y>=11 && y<=52 &&
-                    (Mathf.Abs(x-y)<=2 || Mathf.Abs(x+y-63)<=2);
-                else
-                {
-                    bool sheet=x>=13 && x<=51 && y>=6 && y<=57 && x+y<=95;
-                    bool edge=x<=15 || x>=49 || y<=8 || y>=55 || x+y>=92;
-                    bool corner=(x>=36 && x<=38 && y>=42) || (x>=36 && y>=42 && y<=44);
-                    bool lines=x>=22 && ((x<=42 && y>=30 && y<=32) || (x<=36 && y>=21 && y<=23));
-                    mark=sheet && (edge || corner || lines);
-                }
-                tex.SetPixel(x,y,new Color(1,1,1,mark ? 1 : 0));
-            }
-            tex.Apply(true,true);
-            return tex;
         }
 
         static void Paint(Rect area, Color colour, float alpha, Texture texture=null)

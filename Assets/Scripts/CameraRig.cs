@@ -28,12 +28,12 @@ namespace Holloway
             View.tag = "MainCamera";
             View.nearClipPlane = .035f;
             View.farClipPlane = 45;
-            View.allowHDR = false;
+            View.allowHDR = true;
             View.allowMSAA = false;
             View.fieldOfView = 67;
             View.clearFlags = CameraClearFlags.SolidColor;
             View.backgroundColor = RenderSettings.fogColor;
-            View.renderingPath = RenderingPath.Forward;
+            View.depthTextureMode = DepthTextureMode.None;
             Eye.localRotation = Quaternion.Euler(pitch,0,0);
             Eye.gameObject.AddComponent<AudioListener>();
             feet = sound.Source(p.Body,false);

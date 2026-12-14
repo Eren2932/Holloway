@@ -12,50 +12,46 @@ namespace Holloway.Editor
 
         public void OnPreprocessBuild(BuildReport report)
         {
-            if (report.summary.platform != BuildTarget.Android)
-                throw new BuildFailedException("Select Android in the Cloud build target");
-            ValidateProject();
+            Validate(report.summary.platform);
         }
 
         [MenuItem("Holloway/Validate Android project")]
-        public static void ValidateProject()
+        public static void ValidateProject() { Validate(BuildTarget.Android); }
+
+        [MenuItem("Holloway/Validate iOS project")]
+        public static void ValidateIOS() { Validate(BuildTarget.iOS); }
+
+        static void Validate(BuildTarget platform)
         {
+            bool android=platform==BuildTarget.Android;
+            if (!android && platform!=BuildTarget.iOS)
+                throw new BuildFailedException("Select Android or iOS in the Cloud build target");
             var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).ToArray();
             if (scenes.Length != 1 || scenes[0].path != "Assets/Scenes/Main.unity")
                 throw new BuildFailedException("Enable only Main.unity in Build Settings");
-            if (EditorUserBuildSettings.buildAppBundle ||
-                EditorUserBuildSettings.exportAsGoogleAndroidProject)
+            if (android && (EditorUserBuildSettings.buildAppBundle ||
+                EditorUserBuildSettings.exportAsGoogleAndroidProject))
                 throw new BuildFailedException("This project requires a single Android APK");
-            if (PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android) != "com.nur.holloway" ||
+            if (android && (PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android) != "com.nur.holloway" ||
                 (int)PlayerSettings.Android.targetSdkVersion != 34 ||
                 PlayerSettings.GetScriptingBackend(NamedBuildTarget.Android) != ScriptingImplementation.IL2CPP ||
-                PlayerSettings.Android.targetArchitectures != AndroidArchitecture.ARM64)
+                PlayerSettings.Android.targetArchitectures != AndroidArchitecture.ARM64))
                 throw new BuildFailedException("Expected com.nur.holloway / target 34 / ARM64 only / IL2CPP");
             if (!AssetDatabase.LoadAssetAtPath<SceneAsset>(scenes[0].path))
                 throw new BuildFailedException("Cannot import Main.unity");
-            foreach (string key in SurfaceLibrary.Maps)
-            {
-                string path = "Assets/Resources/Surfaces/"+key+".jpg";
-                var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-                if (!tex || tex.mipmapCount<2 || tex.width>2048 || tex.height>2048)
-                    throw new BuildFailedException("Missing or invalid texture: "+path);
-            }
-            var shader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/HollowayDiffuse.shader");
-            if (!shader || ShaderUtil.ShaderHasError(shader))
-                throw new BuildFailedException("Missing or invalid mobile diffuse shader");
-            var signs = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Resources/Wayfinding.bytes");
-            var extra = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Resources/Stations.bytes");
-            if (!extra || extra.bytes.Length != 512*512*3 || !AssetDatabase.LoadAssetAtPath<Font>("Assets/Resources/ChapterFont.ttf") ||
-                !AssetDatabase.LoadAssetAtPath<Font>("Assets/Resources/ReadingFont.ttf") ||
-                !signs || signs.bytes.Length != 512*512*3)
-                throw new BuildFailedException("Missing Cyrillic font or invalid RGB sign atlas");
+            if (!android && (PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.iOS)!="com.nur.holloway" ||
+                string.IsNullOrWhiteSpace(PlayerSettings.iOS.buildNumber) ||
+                PlayerSettings.GetScriptingBackend(NamedBuildTarget.iOS)!=ScriptingImplementation.IL2CPP))
+                throw new BuildFailedException("Expected com.nur.holloway / iOS build number / IL2CPP");
+            RenderGuard.Check();
+            if (!AssetDatabase.LoadAssetAtPath<Font>("Assets/Resources/ChapterFont.ttf") ||
+                !AssetDatabase.LoadAssetAtPath<Font>("Assets/Resources/ReadingFont.ttf"))
+                throw new BuildFailedException("Missing Cyrillic font");
             VerifyChapter();
             PassageGuard.Verify();
             if (AssetDatabase.IsValidFolder("Assets/Resources/VoiceRU") ||
                 AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Resources/VoiceIndex.txt")) VoiceGuard.Verify();
             else Debug.Log("[Holloway] Subtitle edition, no RU recordings installed");
-            var depth=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/LampDepth.shader");
-            if (!depth || ShaderUtil.ShaderHasError(depth)) throw new BuildFailedException("Lamp depth shader");
             Debug.Log("[Holloway] I - III.08: resources and progression OK");
         }
 
@@ -67,8 +63,8 @@ namespace Holloway.Editor
             for (int i=0;i<3;i++)
             {
                 state.Use((Item)i);
-                var page = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Resources/Sheet"+i+".bytes");
-                if (state.Page != i || string.IsNullOrEmpty(Chapter.Pages[i]) || !page || page.bytes.Length != 384*512*3)
+                var page = RenderGuard.Print("Sheet"+i,384,512);
+                if (state.Page != i || string.IsNullOrEmpty(Chapter.Pages[i]) || !page)
                     throw new BuildFailedException("Missing note: "+i);
                 state.Close();
             }

@@ -41,7 +41,7 @@ namespace Holloway
             var point=Node(parent,k.ToString(),pos).gameObject.AddComponent<StationTarget>();
             point.Init(this,k,size); targets.Add(k,point);
         }
-        // The atlas is RGB bottom-up. Local +Z faces the viewer, so X is reversed.
+        // Atlas rectangles use top-left pixels. Local +Z faces the viewer, so X is reversed.
         Transform Ink(Transform root,int id,Vector3 at,float w,float h,float yaw=0)
         {
             int x=id<0 ? (id==-1 ? 0 : id==-2 ? 512 : id==-3 ? 0 : id==-4 ? 320 : 640) : id%4*256;
@@ -59,13 +59,11 @@ namespace Holloway
         public PassageWorld(Transform level,FloorPlan floor,SurfaceLibrary mats,SoundBank bank,Chapter state,PlayerController player,FlashlightController light)
         {
             lower=level; m=mats; chapter=state; p=state.Next; walker=player; torch=light;
-            Sheet=new Texture2D(1024,1024,TextureFormat.RGB24,true){wrapMode=TextureWrapMode.Clamp};
-            Sheet.SetPixelData(Resources.Load<TextAsset>("PassagePrint").bytes,0);
-            Sheet.Apply(true,true);
-            print=new Material(m.Wall){mainTexture=Sheet,color=Color.white};
-            print.SetColor("_Glow",new Color(.055f,.049f,.036f));
+            Sheet=SurfaceLibrary.Image("Print/PassagePrint");
+            print=m.Print(Sheet);
+            print.Emit(new Color(.055f,.049f,.036f));
             red=new Material(m.Ochre){color=new Color(.9f,.05f,.02f)};
-            red.SetColor("_Glow",new Color(.48f,.016f,.009f));
+            red.Emit(new Color(.48f,.016f,.009f));
             var log=floor.Items[(int)Item.Dispatch].transform;
             button=log.Find("Play").GetComponent<MeshRenderer>().sharedMaterial;
             var fixedParts=Node(level.parent,"Landing -2",Vector3.zero);
@@ -75,7 +73,7 @@ namespace Holloway
             Box(tail,"Thread",V(0,-.14f,.009f),V(.018f,.081f,.014f),red).localRotation=Quaternion.Euler(38,0,0);
             LightBake.Finish(fixedParts,false,tail,zero);
             car=Node(level.parent,"Freight 02",Vector3.zero);
-            Box(car,"Subfloor",V(17.925f,-.1f,10),V(3.15f,.2f,2.8f),m.Floor,true);
+            Box(car,"Subfloor",V(17.925f,-.1f,10),V(3.15f,.2f,2.8f),m.Tread,true);
             Box(car,"Roof",V(17.925f,2.58f,10),V(3.15f,.16f,2.8f),m.Ceiling,true);
             Box(car,"Back",V(19.43f,1.25f,10),V(.14f,2.5f,2.8f),m.Door,true);
             door=Node(car,"Gate",V(16.46f,0,10));
@@ -128,6 +126,7 @@ namespace Holloway
             snap=Node(car,"Loose print",V(19.253f,1.59f,9.64f));
             Ink(snap,-3,V(0,-.182f,0),.364f,.364f,-90);
             Hot(car,Target.Photo,V(19.24f,1.39f,9.64f),V(.19f,.63f,.59f));
+            StationLight.Cabin(car);
             LightBake.Finish(car,true,leaves[0],leaves[1],slot,dock,snap,bottom,top);
             hall=Node(level.parent,"Arrivals   /   -1",Vector3.zero);
             BuildHall(); BuildWing(bank); hall.position=V(0,Deck,0);
@@ -218,8 +217,8 @@ namespace Holloway
             snap.localScale=V(1,Mathf.Max(.005f,feed),1);
             snap.localRotation=Quaternion.Euler(0,0,-3-4*Mathf.Sin(Time.time*2.8f));
             Show(targets[Target.Photo].transform,p.CanInspectPhoto);
-            button.SetColor("_Glow",s==Beat.Answer ? Color.white : p.Active ? Color.black : new Color(.33f,.19f,.035f));
-            indicator.SetColor("_Glow",s==Beat.Ready ? new Color(1,.85f,.49f) : new Color(.27f,.09f,.02f));
+            button.Emit(s==Beat.Answer ? Color.white*2.1f : p.Active ? Color.black : new Color(.33f,.19f,.035f));
+            indicator.Emit(s==Beat.Ready ? new Color(2.4f,1.71f,.68f) : new Color(.27f,.09f,.02f));
             if (upstairs) AnimateHall();
             sound.Mix(s,t);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD

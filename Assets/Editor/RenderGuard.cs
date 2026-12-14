@@ -1,0 +1,82 @@
+using System;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+namespace Holloway.Editor
+{
+    public static class RenderGuard
+    {
+        const string Root="Assets/Resources/";
+        static void Need(bool pass,string message)
+        {
+            if (!pass) throw new BuildFailedException("[Holloway / Rendering] "+message);
+        }
+        static T Get<T>(string path) where T:UnityEngine.Object
+        {
+            var asset=AssetDatabase.LoadAssetAtPath<T>(path);
+            Need(asset,"Could not import "+path);
+            return asset;
+        }
+        public static Texture2D Print(string key,int width,int height)
+        {
+            var t=Get<Texture2D>(Root+"Print/"+key+".png");
+            Need(t.width==width && t.height==height && t.wrapMode==TextureWrapMode.Clamp,key+" atlas size/wrap");
+            return t;
+        }
+        [MenuItem("Holloway/Check mobile rendering")]
+        public static void Check()
+        {
+            Need(PlayerSettings.colorSpace==ColorSpace.Linear,"Use Linear color space");
+            var pipeline=Get<UniversalRenderPipelineAsset>("Assets/Rendering/HollowayMobile.asset");
+            Need(GraphicsSettings.defaultRenderPipeline==pipeline && QualitySettings.renderPipeline==pipeline,"Pipeline override mismatch");
+            Need(pipeline.supportsHDR && !pipeline.supportsMainLightShadows && pipeline.supportsSoftShadows &&
+                pipeline.additionalLightsRenderingMode==LightRenderingMode.PerPixel && pipeline.supportsAdditionalLightShadows &&
+                pipeline.additionalLightsShadowmapResolution==1024 && pipeline.maxAdditionalLightsCount==4,"Unexpected mobile light budget");
+            var data=Get<UniversalRendererData>("Assets/Rendering/HollowayForward.asset");
+            var renderers=new SerializedObject(pipeline).FindProperty("m_RendererDataList");
+            Need(renderers!=null && renderers.arraySize==1 && renderers.GetArrayElementAtIndex(0).objectReferenceValue==data &&
+                data.postProcessData!=null,"Missing renderer or URP post processing resources");
+            var overlay=Get<Shader>(Root+"HollowayDiffuse.shader");
+            Need(overlay.name=="Holloway/Runoff Multiply" && !ShaderUtil.ShaderHasError(overlay),"Stain shader");
+            Get<Texture2D>(Root+"Surfaces/Runoff.png");
+            foreach (var name in SurfaceLibrary.Maps)
+            {
+                var mat=Get<Material>(Root+"Finishes/"+name+".mat");
+                Need(mat.shader && mat.shader.name=="Universal Render Pipeline/Lit" && !ShaderUtil.ShaderHasError(mat.shader),name+" shader");
+                Need(mat.GetTexture("_BaseMap") && mat.GetTexture("_BumpMap") && mat.GetTexture("_MetallicGlossMap") &&
+                    mat.IsKeywordEnabled("_NORMALMAP") && mat.IsKeywordEnabled("_METALLICSPECGLOSSMAP"),name+" missing PBR variant");
+                Need(mat.GetFloat("_BumpScale")>=.8f && mat.GetFloat("_BumpScale")<=1.2f,name+" normal strength");
+                if (name=="Bulb" || name=="Paper" || name=="Lens" || name=="Wash") Need(mat.IsKeywordEnabled("_EMISSION"),name+" emission");
+            }
+            foreach (var id in AssetDatabase.FindAssets("t:Texture2D",new[]{"Assets/Resources"}))
+            {
+                string path=AssetDatabase.GUIDToAssetPath(id);
+                var imp=AssetImporter.GetAtPath(path) as TextureImporter;
+                if (!imp) continue;
+                var tex=Get<Texture2D>(path);
+                bool normal=path.EndsWith("_N.jpg",StringComparison.Ordinal);
+                bool mask=path.EndsWith("_MS.png",StringComparison.Ordinal);
+                bool hud=path.Contains("/HUD/");
+                bool linear=mask || normal || path.EndsWith("/Runoff.png",StringComparison.Ordinal);
+                Need(!imp.isReadable && imp.sRGBTexture!=linear && (hud || (imp.mipmapEnabled && tex.mipmapCount>1)),path+" import flags");
+                Need((imp.textureType==TextureImporterType.NormalMap)==normal,path+" normal flag");
+                if (mask) Need(imp.alphaSource==TextureImporterAlphaSource.FromInput,path+" smoothness lost");
+                foreach (string platform in new[]{"Android","iPhone"})
+                {
+                    var p=imp.GetPlatformTextureSettings(platform);
+                    var format=hud || path.Contains("/Print/") ? TextureImporterFormat.ASTC_4x4 :
+                        normal ? TextureImporterFormat.ASTC_5x5 : TextureImporterFormat.ASTC_6x6;
+                    Need(p.overridden && p.format==format && p.maxTextureSize<=1024 && p.maxTextureSize<=imp.maxTextureSize,
+                        platform+" ASTC: "+path);
+                }
+            }
+            foreach (var name in new[]{"Shade","Leaf","Dismiss","Dot","Use","Lamp","Run","Low","Resume","Quit","Pause","Pocket"})
+                Get<Texture2D>(Root+"HUD/"+name+".png");
+            Print("Wayfinding",512,512); Print("Stations",512,512);
+            Debug.Log("[Holloway] Imported URP assets, Lit, print, HUD and mobile ASTC overrides OK");
+        }
+    }
+}

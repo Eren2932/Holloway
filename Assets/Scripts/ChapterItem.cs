@@ -49,7 +49,7 @@ namespace Holloway
             if (lever)
             {
                 lever.localRotation=Quaternion.Euler(-38,0,0);
-                lamp.SetColor("_Glow",new Color(.11f,.84f,.49f));
+                lamp.Emit(new Color(.082f,1.84f,.61f));
             }
             else foreach (var r in GetComponentsInChildren<Renderer>()) r.enabled=false;
         }
@@ -78,7 +78,7 @@ namespace Holloway
                 target.enabled = false;
                 initial = lever.localRotation;
                 switching = true;
-                lamp.SetColor("_Glow",new Color(.11f,.84f,.49f));
+                lamp.Emit(new Color(.082f,1.84f,.61f));
             }
             source.PlayOneShot(effect,lever ? .77f : .42f);
         }

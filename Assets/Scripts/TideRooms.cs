@@ -14,13 +14,7 @@ namespace Holloway
         Transform Moving(Transform t) { loose.Add(t); return t; }
         Material Copy(Material source,Color tint,float lum=0)
         {
-            var mat=new Material(source){color=tint};mat.SetColor("_Glow",tint*lum);return mat;
-        }
-        Material Atlas(string key,int size)
-        {
-            var tex=new Texture2D(size,size,TextureFormat.RGB24,true){wrapMode=TextureWrapMode.Clamp};
-            tex.SetPixelData(Resources.Load<TextAsset>(key).bytes,0);tex.Apply(true,true);
-            return new Material(m.Wall){mainTexture=tex,color=Color.white};
+            var mat=new Material(source){color=tint};mat.Emit(tint*lum);return mat;
         }
         // The printed side looks along local +Z.
         Transform Plate(Transform parent,string name,Vector3 at,float w,float h,float yaw,int tile,Material picture=null)
@@ -41,7 +35,7 @@ namespace Holloway
             {
                 float x=(span.x+span.y)/2,w=span.y-span.x;
                 Box(hall,"Plaster",V(x,1.77f,16.21f),V(w,3.54f,.18f),m.Wall,true);
-                Box(hall,"Scuffed dado",V(x,.574f,16.1f),V(w,1.15f,.075f),m.Band);
+                Box(hall,"Scuffed dado",V(x,.574f,16.1f),V(w,1.15f,.075f),m.Tile);
                 Box(hall,"Chair rail",V(x,1.16f,16.07f),V(w,.045f,.062f),m.Wood);
             }
             Box(hall,"Lintel",V(5.73f,2.97f,16.21f),V(1.64f,1.14f,.18f),m.Band,true);
@@ -55,9 +49,10 @@ namespace Holloway
         void BuildWing(SoundBank bank)
         {
             wing=Node(hall,"Intake / 07 + 08",Vector3.zero);
-            tidePrint=Atlas("TidePrint",1024);signs=Atlas("TideSigns",512);signs.SetColor("_Glow",new Color(.064f,.052f,.036f));
+            tidePrint=m.Print(SurfaceLibrary.Image("Print/TidePrint"));
+            signs=m.Print(SurfaceLibrary.Image("Print/TideSigns"));signs.Emit(new Color(.064f,.052f,.036f));
             tankFace=Copy(tidePrint,Color.black);glassFace=Copy(tidePrint,new Color(.36f,.5f,.48f));
-            glassFace.SetFloat("_Glint",.54f);
+            Glaze(glassFace); Glaze(tankFace);
             Box(wing,"Subfloor",V(5.73f,-.1f,21),V(3.54f,.2f,9.4f),m.Floor,true);
             Box(wing,"Soffit",V(5.73f,2.94f,21),V(3.54f,.2f,9.4f),m.Ceiling,true);
             Box(wing,"Plaster",V(4.02f,1.42f,21),V(.12f,2.84f,9.4f),m.Wall,true);
@@ -98,6 +93,7 @@ namespace Holloway
             held=Node(torch.Eye,"Hand switch",V(.181f,-.158f,.361f)); Pendant(held);
             held.localRotation=Quaternion.Euler(-17,-27,-12);
             LightBake.Finish(held,true);
+            LightBake.NoCast(held);
             foreach (var t in held.GetComponentsInChildren<Transform>()) t.gameObject.layer=2;
             Show(held,false);
             handRoot=Node(wing,"Coiled lead",Vector3.zero);
@@ -108,7 +104,11 @@ namespace Holloway
             for(int j=-1;j<=1;j+=2) for(int i=-3;i<=3;i++)
                 Tube(wing,"Rivet",V(5.73f+j*.817f,1.43f+i*.244f,25.299f),.031f,.056f,V(90,0,0),m.Rust);
             BuildGlass(); HangCoats(); BuildGallery();
+            StationLight.Intake(wing);
+            Waterlines.Intake(wing,m);
             LightBake.Finish(wing,true,loose.ToArray());
+            WaterSurface.Gallery(sea,froth,m);
+            Show(froth,false);
             InitTideSound(bank);
             // The gallery is already visible through the waiting hall glazing before the call.
             Show(handRoot,false);Show(mitten,false);Show(streak,false);Show(eyeBelow,false);
@@ -121,6 +121,13 @@ namespace Holloway
             Box(going,"Grip",Vector3.zero,V(.068f,.157f,.058f),m.Ochre);
             Tube(going,"Button",V(0,.084f,0),.027f,.024f,Vector3.zero,red);
             for (int i=0;i<4;i++) Box(going,"Rubber",V(0,-.066f+.018f*i,0),V(.071f,.009f,.062f),m.Trim);
+        }
+        void Glaze(Material pane)
+        {
+            pane.SetTexture("_BumpMap",m.Rubber.GetTexture("_BumpMap"));
+            pane.SetTexture("_MetallicGlossMap",m.Brine.GetTexture("_MetallicGlossMap"));
+            pane.SetFloat("_Metallic",0);
+            pane.SetFloat("_Smoothness",.76f);
         }
         void BuildGlass()
         {

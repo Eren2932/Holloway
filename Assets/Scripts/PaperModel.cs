@@ -68,8 +68,8 @@ namespace Holloway
                 Box(unit,"Call",new Vector3(.166f,.056f,0),new Vector3(.046f,.014f,.093f),m.Ochre);
             }
             var paper = Node(site,"Sheet "+index,center,yaw);
-            var ink = new Material(m.Wall) { mainTexture = Markings.Load("Sheet"+index,384) };
-            ink.SetColor("_Glow",new Color(.082f,.074f,.048f));
+            var ink = m.Print(SurfaceLibrary.Image("Print/Sheet"+index));
+            ink.Emit(new Color(.082f,.074f,.048f));
             paper.gameObject.AddComponent<MeshFilter>().sharedMesh = Surface();
             paper.gameObject.AddComponent<MeshRenderer>().sharedMaterial = ink;
             slots[index] = ChapterItem.Bind(paper,state,(Item)index,new Vector3(.375f,.054f,.432f),sound);

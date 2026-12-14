@@ -114,9 +114,9 @@ namespace Holloway
             Show(targets[Target.Mitt].transform,p.Step==Beat.Sleeve);
             Show(targets[Target.Crank].transform,From(Beat.Below));
             float power=p.Step==Beat.Report ? Ease(.19f,1.06f,p.Age) : proved?1:0;
-            tankFace.color=Color.Lerp(new Color(.018f,.023f,.026f),new Color(3.12f,3.1f,3.44f),power);
-            tankFace.SetFloat("_Glint",proved ? .013f:.94f);
-            tankFace.SetColor("_Glow",new Color(.019f,.023f,.025f));
+            tankFace.color=Color.Lerp(new Color(.018f,.023f,.026f),new Color(.92f,.95f,1f),power);
+            tankFace.SetFloat("_Smoothness",proved ? .23f : .83f);
+            tankFace.Emit(new Color(.46f,.57f,.63f)*power);
             if (p.Step==Beat.Cabinet)
                 p.Hint(Carrying ? (!intake.Latched?"Зацепи скобу у пола слева":"Внеси кнопку и осмотри окно бака") :
                     feet.z>22.8f ? "Кнопка снаружи. Открой дверь" : !torch.Stowed ? "Убери фонарь. Кнопка слева у двери" : "Возьми кнопку слева у двери");

@@ -64,6 +64,7 @@ namespace Holloway
             // Full-height pockets behind the two jambs; the former end wall sealed the car.
             Box(root,"Crown",new Vector3(16.24f,2.7f,10),new Vector3(.18f,.6f,2.7f),m.Wall,true);
             ServiceDetails.Dress(root,m);
+            Waterlines.Lower(root,m);
             Shelf = Ward.Build(root,m);
             SwitchRoom.Build(root,m,audio,chapter,Items);
             Indicator = StoryProps.Place(root,m,audio,chapter,Items);
@@ -74,7 +75,7 @@ namespace Holloway
             float length = Mathf.Abs(x1-x2)+Mathf.Abs(z1-z2);
             var t = Node(root,"Partition",new Vector3((x1+x2)*.5f,0,(z1+z2)*.5f),x1==x2?90:0);
             Box(t,"Plaster",new Vector3(0,1.5f,0),new Vector3(length,3,.18f),m.Wall,true);
-            Box(t,"Scuffed dado",new Vector3(0,.54f,0),new Vector3(length,1.08f,.19f),m.Band);
+            Box(t,"Scuffed dado",new Vector3(0,.54f,0),new Vector3(length,1.08f,.19f),m.Tile);
             Box(t,"Stripe",new Vector3(0,1.105f,0),new Vector3(length,.037f,.193f),m.Ochre);
             Box(t,"Skirting",new Vector3(0,.073f,0),new Vector3(length,.146f,.213f),m.Trim);
             Box(t,"Cap",new Vector3(0,.15f,0),new Vector3(length,.017f,.228f),m.Rust);

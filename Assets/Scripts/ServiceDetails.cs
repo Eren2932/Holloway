@@ -30,7 +30,7 @@ namespace Holloway
                 var corner = Node(root,"Trolley scrape",strike,strike.x<0 ? 90 : -90);
                 for (int k=0;k<4;k++)
                     Box(corner,"Wear",new Vector3(.049f*Mathf.Sin(k*3.5f),.021f*k,.002f),
-                        new Vector3(.119f+.088f*Mathf.Abs(Mathf.Sin(k*4)),.006f+.002f*k,.006f),k==1 ? m.Wall : m.Rust)
+                        new Vector3(.119f+.088f*Mathf.Abs(Mathf.Sin(k*4)),.006f+.002f*k,.006f),k==1 ? m.Paper : m.Rust)
                         .localRotation=Quaternion.Euler(0,0,4+k);
             }
             var drain = Node(root,"Drain",new Vector3(.53f,.003f,6.75f));
@@ -84,8 +84,8 @@ namespace Holloway
                     if ((i+j)%4==0) continue;
                     float h = .21f+.053f*((i*3+j)%5);
                     var bin = Node(t,"Bin",new Vector3(-.61f+.62f*j,y+.024f,.01f),i*3-j*4);
-                    Box(bin,"Case",Vector3.up*h*.5f,new Vector3(.51f,h,.43f),i%2==0?m.Band:m.Ceiling);
-                    Box(bin,"Label",new Vector3(0,h*.64f,.218f),new Vector3(.22f,.074f,.009f),m.Wall);
+                    Box(bin,"Case",Vector3.up*h*.5f,new Vector3(.51f,h,.43f),i%2==0?m.Band:m.Rubber);
+                    Box(bin,"Label",new Vector3(0,h*.64f,.218f),new Vector3(.22f,.074f,.009f),m.Paper);
                     Box(bin,"Pull",new Vector3(0,h*.33f,.229f),new Vector3(.112f,.026f,.034f),m.Rust);
                 }
             }
