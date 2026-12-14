@@ -6,6 +6,7 @@ namespace Holloway
     {
         PlayerController player;
         CameraRig rig;
+        AndroidFrame frame;
         FlashlightController torch;
         FloorPlan floor;
         Atmosphere air;
@@ -55,6 +56,7 @@ namespace Holloway
             LightBake.Finish(site);
             Physics.SyncTransforms();
             StationLight.Install(rig.View);
+            if (Application.platform==RuntimePlatform.Android) frame=new AndroidFrame(rig.View);
             // Settle before the first visible frame, not on the first joystick tap.
             player.Capsule.Move(Vector3.down*.09f);
             input = new TouchControls();
@@ -145,6 +147,7 @@ namespace Holloway
                 input.Read(true,false,false);
                 if (input.Resume) Pause(false);
                 else if (input.Quit) Application.Quit();
+                else frame?.ReadSwitch();
                 return;
             }
             float dt = Mathf.Min(Time.deltaTime,.05f);
@@ -267,6 +270,7 @@ namespace Holloway
 
         void LateUpdate()
         {
+            frame?.Prepare();
             if (paused || input==null) return;
             StationLight.Update(rig.Eye.position,Time.deltaTime);
             float dt=Mathf.Min(Time.deltaTime,.05f);
@@ -277,15 +281,18 @@ namespace Holloway
         void OnGUI()
         {
             if (hud == null || Event.current.type != EventType.Repaint) return;
+            frame?.Present();
             if (!paused && (overlay.Choosing || overlay.Modal)) { overlay.Draw(); return; }
             if (!paused && framingDoor) return;
             if (paused || (!storyHud.Intro && !chapter.Reading))
                 hud.Draw(input,paused,focus!=null,torch.Owned,torch.Lit,torch.Stowed,world.Carrying);
+            if (paused) frame?.DrawSwitch();
             if (!paused) { storyHud.Draw(focus); if (!chapter.Reading) overlay.Draw(); }
         }
 
         void OnDestroy()
         {
+            frame?.Dispose();
             StationLight.Release();
             Time.timeScale = 1;
             AudioListener.pause = false;

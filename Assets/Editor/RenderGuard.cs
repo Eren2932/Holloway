@@ -39,6 +39,13 @@ namespace Holloway.Editor
             var renderers=new SerializedObject(pipeline).FindProperty("m_RendererDataList");
             Need(renderers!=null && renderers.arraySize==1 && renderers.GetArrayElementAtIndex(0).objectReferenceValue==data &&
                 data.postProcessData!=null,"Missing renderer or URP post processing resources");
+            // Editor [Reload] hooks are not a substitute for serialized player resources.
+            var forward=new SerializedObject(data);
+            foreach (string field in new[]{"coreBlitPS","coreBlitColorAndDepthPS","blitHDROverlay","copyDepthPS","samplingPS"})
+            {
+                var slot=forward.FindProperty("shaders."+field);
+                Need(slot!=null && slot.objectReferenceValue is Shader,"Forward shader missing: "+field);
+            }
             var overlay=Get<Shader>(Root+"HollowayDiffuse.shader");
             Need(overlay.name=="Holloway/Runoff Multiply" && !ShaderUtil.ShaderHasError(overlay),"Stain shader");
             Get<Texture2D>(Root+"Surfaces/Runoff.png");
