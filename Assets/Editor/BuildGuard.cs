@@ -51,7 +51,12 @@ namespace Holloway.Editor
                 throw new BuildFailedException("Missing Cyrillic font or invalid RGB sign atlas");
             VerifyChapter();
             PassageGuard.Verify();
-            Debug.Log("[Holloway] I - III.06: resources and progression OK");
+            if (AssetDatabase.IsValidFolder("Assets/Resources/VoiceRU") ||
+                AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Resources/VoiceIndex.txt")) VoiceGuard.Verify();
+            else Debug.Log("[Holloway] Subtitle edition, no RU recordings installed");
+            var depth=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/LampDepth.shader");
+            if (!depth || ShaderUtil.ShaderHasError(depth)) throw new BuildFailedException("Lamp depth shader");
+            Debug.Log("[Holloway] I - III.08: resources and progression OK");
         }
 
         static void VerifyChapter()

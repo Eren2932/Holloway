@@ -29,6 +29,15 @@ namespace Holloway
         string task, notice;
         bool skipping, hinted;
         public bool Intro => elapsed < End;
+        public string WakeLine
+        {
+            get
+            {
+                if (skipping || !Intro) return null;
+                for (int i=0;i<Lines.Length;i++) if (elapsed>=Cuts[i] && elapsed<Cuts[i+1]) return Lines[i];
+                return null;
+            }
+        }
 
         public ChapterHud(Chapter chapter, PaperReader reader)
         {

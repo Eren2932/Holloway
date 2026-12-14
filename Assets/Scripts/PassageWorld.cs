@@ -19,7 +19,16 @@ namespace Holloway
         readonly BoxCollider barrier;
         readonly PassageAudio sound;
         public readonly Texture2D Sheet;
-        float startY;
+        // Integrated smooth velocity ramp. Both acceleration and speed vanish at rest.
+        public static float Travel(float t)
+        {
+            const float run=17.75f, ramp=2.15f;
+            float time=Mathf.Clamp(t-.35f,0,run);
+            float d=Mathf.Min(time,run-time), u=d/ramp;
+            float area=d<ramp ? ramp*u*u*u*(1-.5f*u) : d-ramp*.5f;
+            float h=Deck*area/(run-ramp);
+            return time<=run*.5f ? h : Deck-h;
+        }
         public bool Upper => !lower.gameObject.activeSelf;
         public StationTarget Find(Target k) => targets[k];
         public Transform Car => car;
@@ -121,13 +130,14 @@ namespace Holloway
             Hot(car,Target.Photo,V(19.24f,1.39f,9.64f),V(.19f,.63f,.59f));
             LightBake.Finish(car,true,leaves[0],leaves[1],slot,dock,snap,bottom,top);
             hall=Node(level.parent,"Arrivals   /   -1",Vector3.zero);
-            BuildHall(); hall.position=V(0,Deck,0);
+            BuildHall(); BuildWing(bank); hall.position=V(0,Deck,0);
             sound=new PassageAudio(bank,car,log,hall,snap);
-            p.Emit+=fx=>sound.Play(fx,p.Step);
+            p.Emit+=fx=>{ if (!WingAudio(fx)) sound.Play(fx,p.Step); };
             Apply();
         }
         public string Prompt(Target k)
         {
+            if ((int)k>=(int)Target.Coats) return WingPrompt(k);
             switch (k)
             {
                 case Target.Lamp:return "Снять лампу осмотра";
@@ -147,10 +157,13 @@ namespace Holloway
         public void Use(Target k)
         {
             if (!targets[k].gameObject.activeInHierarchy || chapter.Reading || p.Inspecting) return;
+            if ((int)k>=(int)Target.Coats) { UseWing(k); return; }
             if (k==Target.Lamp && !torch.Owned)
             {
                 torch.TakeAt(dock); chapter.Tell("Лампа заряжена."); return;
             }
+            if (k==Target.Floor && Mathf.Abs(walker.Body.position.z-10)>1.08f)
+            { chapter.Tell("Встань между поручнями."); return; }
             if (p.Act(k,torch.Owned,walker.Body.position.x))
             {
                 if (k==Target.Album) chapter.Tell("Смотри. Лестница шла под зал. Прямо под эти скамьи.",5);
@@ -168,7 +181,7 @@ namespace Holloway
                 case Target.Door:chapter.Tell("Вода выходит из-под резины. За дверью что-то подпирает раму.",4.4f);break;
                 case Target.Rails:chapter.Tell("«Не ставить сумки. Оставить место для носилок». Здесь пол стёрт до металла.",5);break;
                 case Target.Tea:chapter.Tell("Две монеты в лотке. Кто-то заплатил за чай и не дождался стаканчика.",4);break;
-                case Target.Coats:chapter.Tell(p.Step==Beat.End ? "За гардеробом — смотровое окно. Дальше в следующей сборке." : "За дверью шумит вытяжка.",4);break;
+
             }
         }
         public void Apply()
@@ -176,18 +189,14 @@ namespace Holloway
             Beat s=p.Step; float t=p.Age;
             bool upstairs=p.AtHall || s==Beat.Landing || s==Beat.Rise && t>9;
             Show(lower,!upstairs); Show(hall,upstairs);
-            float y=p.AtHall || s==Beat.Landing ? Deck : s==Beat.Rise ? Mathf.SmoothStep(0,Deck,t/18.4f) :
+            float y=p.AtHall || s==Beat.Landing ? Deck : s==Beat.Rise ? Travel(t) :
                 s==Beat.Align ? -.078f*(1-Mathf.SmoothStep(0,1,(t-1.1f)/.47f)) : 0;
-            if (p.Locked && walker.Capsule.enabled)
+            // Carry both frames before SyncTransforms + Move; never add a floor on restore.
+            float delta=y-car.localPosition.y;
+            if (delta!=0)
             {
-                walker.Stop(); startY=walker.Body.position.y;
-                walker.Capsule.enabled=false;
-            }
-            if (car.localPosition.y!=y) car.localPosition=V(0,y,0);
-            if (!walker.Capsule.enabled)
-            {
-                var v=walker.Body.position; walker.Body.position=V(v.x,y+startY,v.z);
-                if (!p.Locked) walker.Capsule.enabled=true;
+                car.localPosition=V(0,y,0);
+                if (s==Beat.Rise || s==Beat.Landing) walker.Body.position+=Vector3.up*delta;
             }
             float opening=s==Beat.Closing ? 1-Mathf.SmoothStep(0,1,t/2.1f) :
                 s==Beat.Opening || s==Beat.Landing ? Mathf.SmoothStep(0,1,t/2.1f) :

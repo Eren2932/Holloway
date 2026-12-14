@@ -19,6 +19,7 @@ namespace Holloway
         bool paused, ready, framingDoor;
         PassageWorld world;
         PassageView overlay;
+        VoiceTrack speech;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Begin()
@@ -42,6 +43,7 @@ namespace Holloway
             player = new PlayerController(transform);
             rig = new CameraRig(player,audio);
             chapter = new Chapter();
+            speech = new VoiceTrack(transform,audio);
             reader = new PaperReader(chapter);
             storyHud = new ChapterHud(chapter,reader);
             floor = new FloorPlan(site,m,player,audio,chapter);
@@ -60,7 +62,7 @@ namespace Holloway
             SceneCheck.Validate(site,floor,player,torch);
             if (overlay.Choosing) AudioListener.pause=true;
 #if UNITY_EDITOR
-            if (overlay.Rehearsal) ResumeLanding(0);
+            if (overlay.Rehearsal) ResumeLanding(overlay.RehearsalBits);
 #endif
         }
 
@@ -88,7 +90,7 @@ namespace Holloway
         void ResumeLanding(int bits)
         {
 #if UNITY_EDITOR
-            if (overlay.Rehearsal)
+            if (overlay.Rehearsal && bits==0)
             {
                 chapter.Tick(.02f,1,-12,false);
                 chapter.Use(Item.Breaker); chapter.Use(Item.Key); chapter.Use(Item.Line);
@@ -110,7 +112,7 @@ namespace Holloway
             player.Capsule.enabled=true;
             rig.Face(next.AtHall ? (atDesk ? 180 : -90) : 90);
 #if UNITY_EDITOR
-            if (overlay.Rehearsal)
+            if (overlay.Rehearsal && bits==0)
             {
                 player.Capsule.enabled=false;
                 player.Body.position=new Vector3(14.65f,.025f,10.71f);
@@ -118,7 +120,8 @@ namespace Holloway
                 rig.Face(78);
             }
 #endif
-            if ((bits&16)!=0) torch.TakeAt(rig.Eye,true,(bits&32)!=0);
+            if ((bits&15)>=8) world.RestoreWing(bits&15,rig);
+            if ((bits&16)!=0) { torch.TakeAt(rig.Eye,true,(bits&32)!=0); if ((bits&512)!=0) torch.Stow(true,true); }
             world.Apply();
             Physics.SyncTransforms();
             player.Capsule.Move(Vector3.down*.09f);
@@ -168,7 +171,7 @@ namespace Holloway
                 return;
             }
             bool modal = storyHud.Intro || chapter.Reading;
-            storyHud.Tick(rig,dt,torch.Owned);
+            storyHud.Tick(rig,speech.Delta(storyHud.WakeLine,dt),torch.Owned);
             if (modal)
             {
                 // Never route a skip/close tap through to the object underneath.
@@ -177,6 +180,11 @@ namespace Holloway
                 return;
             }
             input.Read(false,focus!=null,torch.Owned,!framingDoor);
+            if (!input.Interact && input.Pocket && torch.Owned)
+            {
+                if (world.Carrying) world.ReturnSwitch();
+                else torch.Stow(!torch.Stowed);
+            }
             // Act on the target the player actually saw, before turning or advancing this frame.
             if (input.Interact && focus!=null && Interactable.Trace(rig.View)==focus)
             {
@@ -205,13 +213,14 @@ namespace Holloway
             {
                 bool locked=next.Locked;
                 var previous=next.Step;
-                next.Tick(dt,world.NearDesk);
+                next.Tick(speech.Delta(next.Text,dt),world.NearDesk);
                 world.Apply();
-                if (locked || previous!=next.Step || next.Step==Beat.Opening || input.Interact) Physics.SyncTransforms();
-                if (locked && !next.Locked) input.ReleaseFingers();
+                bool wingMoved=world.TickWing(dt);
+                if (wingMoved || locked || previous!=next.Step || next.Step==Beat.Opening || input.Interact) Physics.SyncTransforms();
+                // The interlock closes the threshold; feet and view remain live inside.
             }
             rig.Look(input.Swipe,dt);
-            if (!next.Locked) player.Move(input.Movement,input.Low,input.Run,dt);
+            if (!world.HoldingRail) player.Move(input.Movement,input.Low,input.Run,dt);
             bool changed = false;
             if (!world.Upper)
             {
@@ -233,9 +242,10 @@ namespace Holloway
             }
             rig.Pose(dt,push);
             if (next.Step==Beat.Rise) rig.Hoist(next.Age);
+            if (world.Upper) world.AfterPose();
             if (changed) Physics.SyncTransforms();
             var feet = player.Body.position;
-            torch.Tick(dt,feet,input.ToggleLight);
+            torch.Tick(dt,feet,!input.Interact && !world.Carrying && input.ToggleLight && !input.Pocket);
             if (!world.Upper) air.Tick(dt);
             chapter.Tick(dt,floor.Entrance.Depth(feet),floor.Airlock.Depth(feet),torch.Owned);
             if (!ready && chapter.Ready)
@@ -252,18 +262,27 @@ namespace Holloway
             hud.Tick(focus!=null,dt);
         }
 
+        void LateUpdate()
+        {
+            if (paused || input==null) return;
+            float dt=Mathf.Min(Time.deltaTime,.05f);
+            speech.Sync(chapter,storyHud,overlay.Choosing || overlay.Modal || chapter.Reading,dt);
+            air.MixVoice(speech.Talking,dt);
+        }
+
         void OnGUI()
         {
             if (hud == null || Event.current.type != EventType.Repaint) return;
             if (!paused && (overlay.Choosing || overlay.Modal)) { overlay.Draw(); return; }
             if (!paused && framingDoor) return;
             if (paused || (!storyHud.Intro && !chapter.Reading))
-                hud.Draw(input,paused,focus!=null,torch.Owned,torch.Lit);
+                hud.Draw(input,paused,focus!=null,torch.Owned,torch.Lit,torch.Stowed,world.Carrying);
             if (!paused) { storyHud.Draw(focus); if (!chapter.Reading) overlay.Draw(); }
         }
 
         void OnDestroy()
         {
+            if (torch) torch.DisposeBeam();
             Time.timeScale = 1;
             AudioListener.pause = false;
         }

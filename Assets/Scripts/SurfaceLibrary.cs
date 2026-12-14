@@ -23,11 +23,16 @@ namespace Holloway
             WardDoor = Map("Ward");
             Bulkhead = Map("Lock");
 
-            // Match the old diffuse levels in gamma space. Untinted lime clips under the 2.72 torch.
+            // Specular strength is separate from albedo. Broad wet-film highlights on deck plates.
+            Rust.SetFloat("_Glint",.33f);
+            Floor.SetFloat("_Glint",.21f);
+            Door.SetFloat("_Glint",.18f);
+            Wood.SetFloat("_Glint",.067f);
+            Bulkhead.SetFloat("_Glint",.24f);
             Wall.color = Grey(.70f);
             Floor.color = Grey(.84f);
             Ceiling.color = Grey(.58f);
-            Door.color = Bulkhead.color = Grey(.81f);
+            Door.color = Bulkhead.color = Grey(.71f);
             Rust.color = Grey(.51f);
             Wood.color = Grey(.84f);
             Canvas.color = Grey(.74f);

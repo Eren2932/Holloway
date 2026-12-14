@@ -50,7 +50,7 @@ namespace Holloway
                 Box(lift,"Pocket",new Vector3(1.05f*side,1.2f,.08f),new Vector3(.6f,2.4f,.16f),m.Door,true);
                 Box(lift,"Post",new Vector3(.78f*side,1.2f,.16f),new Vector3(.06f,2.4f,.055f),m.Trim,true);
             }
-            Box(lift,"Header",new Vector3(0,2.45f,0),new Vector3(2,.16f,.27f),m.Trim);
+            Box(lift,"Header",new Vector3(0,2.45f,.15f),new Vector3(2,.16f,.25f),m.Trim);
             var log = Node(lift,"Recorder",new Vector3(1.012f,1.34f,.267f));
             Box(log,"Body",Vector3.zero,new Vector3(.48f,.68f,.144f),m.Trim,true);
             Box(log,"Display",new Vector3(0,.09f,.078f),new Vector3(.45f,.29f,.019f),lamp);

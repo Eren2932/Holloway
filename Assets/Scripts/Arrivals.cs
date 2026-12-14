@@ -39,9 +39,13 @@ namespace Holloway
             {
                 Box(hall,"Plaster",V(16.25f,1.24f,10+3.525f*j),V(.2f,2.48f,5.55f),m.Wall,true);
                 Box(hall,"Casing",V(16.13f,1.22f,10+.821f*j),V(.084f,2.44f,.142f),m.Trim);
+                if (j<0)
+                {
                 Box(hall,"Plaster",V(9.925f,1.77f,10+6.21f*j),V(12.85f,3.54f,.18f),m.Wall,true);
                 Box(hall,"Scuffed dado",V(9.93f,.574f,10+6.1f*j),V(12.84f,1.15f,.075f),m.Band);
                 Box(hall,"Chair rail",V(9.93f,1.16f,10+6.07f*j),V(12.84f,.045f,.062f),m.Wood);
+                }
+                else NorthPartition();
                 Tube(hall,"Supply",V(9.96f,3.17f,10+j*5.76f),.099f,12.62f,V(0,0,90),m.Rust);
                 Box(hall,"Aisle",V(9.8f,.001f,10+.692f*j),V(11.82f,.002f,.032f),m.Ochre);
                 for(int k=0;k<3;k++) Bench(k==0 ? 6.95f : k==1 ? 8.65f : 10.55f,10+1.98f*j,k==0);
@@ -90,11 +94,11 @@ namespace Holloway
                 for (int i=0;i<7;i++) Box(hall,"List",V(10.36f+1.43f*j,1.675f-.073f*i,15.872f),V(.418f-.052f*(i%3),.017f,.012f),m.Rust);
             }
             Hot(hall,Target.Album,V(10.36f,1.48f,15.817f),V(1.62f,1.04f,.15f));
-            Box(hall,"Cloakroom",V(5.73f,1.201f,15.968f),V(1.685f,2.415f,.255f),m.WardDoor,true);
+            cloakGate=Box(hall,"Cloakroom",V(5.73f,1.201f,15.968f),V(1.685f,2.415f,.255f),m.WardDoor,true);
             Ink(hall,19,V(5.73f,2.637f,15.985f),1.466f,.312f,180);
             Hot(hall,Target.Coats,V(5.73f,1.15f,15.815f),V(1.611f,2.1f,.147f));
             Kiosk();
-            LightBake.Finish(hall,true,nameTag,returned,sato,orange,roll,ptt,needle,routeLamp,transmit,receive);
+            LightBake.Finish(hall,true,cloakGate,nameTag,returned,sato,orange,roll,ptt,needle,routeLamp,transmit,receive);
         }
         void Kiosk()
         {

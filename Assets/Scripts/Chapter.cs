@@ -39,11 +39,16 @@ namespace Holloway
             lockFeedback = 1.4f;
         }
 
+        public void KeepNotice(float seconds)
+        {
+            if (Remaining>0 && Remaining<seconds) Remaining=seconds;
+        }
+
         public void Tell(string text, float seconds = 2.6f)
         {
             if (lockFeedback>0) return;
+            if (Notice!=text || Remaining<seconds) Remaining = seconds;
             Notice = text;
-            Remaining = seconds;
         }
 
         public void Tick(float dt, float entranceDepth, float airlockDepth, bool torch)

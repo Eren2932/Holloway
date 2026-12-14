@@ -9,13 +9,33 @@ namespace Holloway
         public static readonly Vector3 Bay = new Vector3(0,2.66f,5.3f);
         public static readonly Vector3 End = new Vector3(7.85f,2.66f,10);
 
+        // Per-build visibility on the local deck only. Do not sample colliders on another
+        // floor while building at y=0. Moving leaves and controls use lamp shadows instead.
+        static readonly List<Bounds> blocks=new List<Bounds>();
+        static float Clear(Vector3 a,Vector3 b)
+        {
+            Vector3 delta=b-a;
+            float len=delta.magnitude;
+            var ray=new Ray(a,delta);
+            for (int i=0;i<blocks.Count;i++)
+            {
+                var box=blocks[i];
+                if (!box.Contains(a) && !box.Contains(b) && box.IntersectRay(ray,out float d) && d<len-.025f) return .18f;
+            }
+            return 1;
+        }
         static float Pool(Vector3 lamp, Vector3 point, Vector3 normal)
         {
             var ray = lamp-point;
             float d2 = ray.sqrMagnitude;
+            if (d2>=39) return 0;
             float diffuse = Mathf.Clamp01(Vector3.Dot(ray.normalized,normal));
             float fade = Mathf.Clamp01(1-d2/39);
-            return (.25f+.75f*diffuse)*fade*fade/(1+.14f*d2);
+            float amount=(.14f+.86f*diffuse)*fade*fade/(1+.13f*d2);
+            if (amount<.028f || blocks.Count==0) return amount;
+            var start=point+normal*.028f;
+            Vector3 edge=new Vector3(.24f,0,.136f);
+            return amount*(.5f*Clear(start,lamp)+.25f*(Clear(start,lamp+edge)+Clear(start,lamp-edge)));
         }
 
         static float Contact(Vector3 p,float x,float z,float w,float d)
@@ -38,7 +58,24 @@ namespace Holloway
                 if (station)
                 {
                     // Both deck meshes are painted at local datum before moving up.
-                    float light = Pool(new Vector3(17.98f,2.43f,10),point,n)*1.15f;
+                    if (point.z>16.3f)
+                    {
+                        float coldSteel, tungsten;
+                        if (point.x<7.5f)
+                        {
+                            coldSteel=Pool(new Vector3(5.8f,2.63f,17.1f),point,n)*1.12f;
+                            tungsten=Pool(new Vector3(4.91f,2.41f,22.18f),point,n)*1.26f+Pool(new Vector3(5.7f,2.4f,25.12f),point,n)*.44f;
+                        }
+                        else
+                        {
+                            float x=Mathf.Clamp(8.65f+5.17f*Mathf.Round((point.x-8.65f)/5.17f),8.65f,24.16f);
+                            coldSteel=Pool(new Vector3(x,2.62f,17.92f),point,n)*1.24f;
+                            tungsten=Pool(new Vector3(24.3f,2.26f,19),point,n)*.91f;
+                        }
+                        colors[i]=new Color(.126f+coldSteel*.46f+tungsten,.16f+coldSteel*.78f+tungsten*.63f,.18f+coldSteel+tungsten*.36f,0);
+                        continue;
+                    }
+                    float light = Pool(new Vector3(17.98f,2.43f,10),point,n)*.94f;
                     float amber = Pool(new Vector3(11.6f,2.95f,6.65f),point,n)*1.55f
                         + Pool(new Vector3(8.5f,3.1f,10),point,n)*1.8f
                         + Pool(new Vector3(10,2.67f,14.9f),point,n)*1.23f
@@ -47,8 +84,8 @@ namespace Holloway
                     float ao=.77f+.37f*Mathf.PerlinNoise(point.z*.55f,point.x*.61f+point.y*.45f);
                     if (floor && point.z>6.95f && point.z<13.05f && Mathf.Abs(point.z-10)>.78f)
                         foreach (float x in SeatRows) ao*=Contact(point,x,point.z,.36f,.2f);
-                    colors[i]=new Color((.22f+light*.86f+amber+blue*.42f)*ao,(.215f+light*.91f+amber*.71f+blue*.74f)*ao,
-                        (.19f+light*.88f+amber*.43f+blue)*ao,0);
+                    colors[i]=new Color((.145f+light*.91f+amber*.89f+blue*.42f)*ao,(.164f+light*.96f+amber*.72f+blue*.74f)*ao,
+                        (.177f+light*.91f+amber*.55f+blue)*ao,0);
                     continue;
                 }
                 float warm = Pool(Bench,point,n)*(point.z<.15f ? 1.03f : .095f);
@@ -88,6 +125,19 @@ namespace Holloway
         static readonly float[] SeatRows = { 6.95f,8.65f,10.55f };
         public static void Finish(Transform site, bool station=false, params Transform[] moving)
         {
+            blocks.Clear();
+            foreach (var box in site.GetComponentsInChildren<BoxCollider>())
+            {
+                if (box.isTrigger || box.size.y<.24f || box.name=="Gate" || box.GetComponentInParent<Interactable>()) continue;
+                bool skip=false;
+                foreach (var pivot in moving) if (box.transform.IsChildOf(pivot)) { skip=true; break; }
+                if (skip) continue;
+                var tr=box.transform;
+                var bounds=new Bounds(tr.TransformPoint(box.center),Vector3.zero);
+                for(int i=0;i<8;i++) bounds.Encapsulate(tr.TransformPoint(box.center+Vector3.Scale(box.size,
+                    new Vector3((i&1)-.5f,((i>>1)&1)-.5f,((i>>2)&1)-.5f))));
+                blocks.Add(bounds);
+            }
             // One batch per material for static geometry. Door colliders, levers and
             // torch remain independent; all transforms are final before sampling.
             var groups = new Dictionary<(Transform parent, Material mat),List<CombineInstance>>();
@@ -122,6 +172,9 @@ namespace Holloway
             foreach (var group in groups)
             {
                 var combined = new Mesh { name = "Batch / "+group.Key.mat.name };
+                int vertices=0;
+                foreach (var data in group.Value) vertices+=data.mesh.vertexCount;
+                if (vertices>65534) combined.indexFormat=UnityEngine.Rendering.IndexFormat.UInt32;
                 combined.CombineMeshes(group.Value.ToArray(),true,true);
                 combined.UploadMeshData(true);
                 var batch = Parts.Node(group.Key.parent,combined.name,Vector3.zero).gameObject;

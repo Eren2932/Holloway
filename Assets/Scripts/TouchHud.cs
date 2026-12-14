@@ -5,8 +5,8 @@ namespace Holloway
     // Touch hit-testing lives in TouchControls. IMGUI only blits small, cached icons on repaint.
     public sealed class TouchHud
     {
-        enum Icon { Dot, Use, Lamp, Run, Low, Resume, Quit, Pause }
-        readonly Texture2D[] icons = new Texture2D[8];
+        enum Icon { Dot, Use, Lamp, Run, Low, Resume, Quit, Pause, Pocket }
+        readonly Texture2D[] icons = new Texture2D[9];
         float emphasis;
 
         public TouchHud()
@@ -19,7 +19,7 @@ namespace Holloway
             emphasis = Mathf.MoveTowards(emphasis,active?1:0,dt*8);
         }
 
-        public void Draw(TouchControls c, bool paused, bool showUse, bool owned, bool lit)
+        public void Draw(TouchControls c, bool paused, bool showUse, bool owned, bool lit, bool stowed, bool cable)
         {
             Color before = GUI.color;
             float r = c.Radius;
@@ -40,7 +40,11 @@ namespace Holloway
                 }
                 Blit(Icon.Dot,new Vector2(Screen.width,Screen.height)*.5f,r*(.038f+.046f*emphasis),showUse);
                 if (showUse) Blit(Icon.Use,c.UseAt,r,true);
-                if (owned) Blit(Icon.Lamp,c.TorchAt,r,lit);
+                if (owned)
+                {
+                    Blit(Icon.Pocket,c.PocketAt,r,stowed && !cable);
+                    if (!cable) Blit(Icon.Lamp,c.TorchAt,r,lit);
+                }
                 Blit(Icon.Run,c.RunAt,r,c.Run);
                 Blit(Icon.Low,c.LowAt,r,c.Low);
             }
@@ -61,6 +65,8 @@ namespace Holloway
             {
                 case Icon.Use: return new[]{L(36,21,23,40),L(23,40,24,46),L(24,46,35,41),L(35,41,35,70),
                     L(35,70,41,70),L(41,70,42,49),L(43,49,51,55),L(51,55,69,49),L(69,49,64,27),L(64,27,57,21),L(57,21,36,21)};
+                case Icon.Pocket: return new[]{L(28,53,28,31),L(28,31,48,21),L(48,21,68,31),L(68,31,68,53),
+                    L(28,53,36,53),L(60,53,68,53),L(48,74,48,42),L(37,53,48,42),L(59,53,48,42)};
                 case Icon.Lamp: return new[]{L(41,21,55,21),L(41,21,41,45),L(55,21,55,45),L(41,45,33,55),L(55,45,63,55),
                     L(33,55,33,61),L(63,55,63,61),L(33,61,63,61),L(48,69,48,77),L(34,68,30,74),L(62,68,66,74)};
                 case Icon.Run: return new[]{L(53,70,55,69),L(49,59,39,43),L(38,43,55,36),L(55,36,60,21),L(40,43,30,30),

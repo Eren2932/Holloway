@@ -19,6 +19,20 @@ namespace Holloway.Editor
             EditorApplication.isPlaying=true;
         }
 
+        [MenuItem("Holloway/Play from lift (no saves)")]
+        static void Lift() { Jump(2); }
+        [MenuItem("Holloway/Play after Mika (no saves)")]
+        static void Coats() { Jump(8); }
+        [MenuItem("Holloway/Play at gallery (no saves)")]
+        static void Gallery() { Jump(12); }
+        static void Jump(int stage)
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling) return;
+            if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().path!="Assets/Scenes/Main.unity")
+            { Debug.LogWarning("Open Main.unity first"); return; }
+            SessionState.SetInt("Holloway.WingOnce",stage|48);
+            EditorApplication.isPlaying=true;
+        }
         static void Check(bool pass,string reason)
         {
             if (!pass) throw new BuildFailedException("Passage: "+reason);
@@ -36,10 +50,32 @@ namespace Holloway.Editor
                 var file=AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Resources/"+k+".bytes");
                 Check(file && file.bytes.Length==(k=="PassagePrint" ? 3145728 : 662382),k);
             }
-            for (int bits=0;bits<512;bits++) if (Passage.Valid(bits))
+            foreach (string key in new[]{"TideSigns","TideFoley","TidePrint"})
+            {
+                var file=AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Resources/"+key+".bytes");
+                Check(file && file.bytes.Length==(key=="TidePrint"?3145728:key=="TideSigns"?786432:524790),key);
+            }
+            float last=0;
+            for(int k=0;k<=1900;k++)
+            {
+                float h=PassageWorld.Travel(k*.01f);
+                Check(h>=last-.000002f && h<=last+.0035f,"travel discontinuity");last=h;
+            }
+            Check(Mathf.Abs(last-PassageWorld.Deck)<.00001f,"level drift");
+            foreach (bool useNotch in new[]{false,true})
+            {
+                var door=new IntakeDoor();Check(!door.Catch() && door.Open(),"door release");
+                for(int n=0;n<90;n++) door.Tick(.02f,5.6f,21.61f);
+                if (useNotch) Check(door.Catch(),"first notch");
+                for(int n=0;n<240;n++) door.Tick(.02f,5.51f,22.78f);
+                Check(door.Opening>1,"closer pinched the capsule");
+                for(int n=0;n<170;n++) door.Tick(.02f,5.71f,23.99f);
+                Check(Mathf.Approximately(door.Opening,useNotch ? .16f : 0) && door.Open(),"inside release");
+            }
+            for (int bits=0;bits<2048;bits++) if (Passage.Valid(bits))
             {
                 var c=new Chapter();c.Resume(bits);
-                Check(c.Complete && c.Ready && c.Beyond && c.Next.Snapshot((bits&16)!=0,(bits&32)!=0)==bits,"landing "+bits);
+                Check(c.Complete && c.Ready && c.Beyond && c.Next.Snapshot((bits&16)!=0,(bits&32)!=0,(bits&512)!=0)==bits,"landing "+bits);
             }
             for(int k=0;k<32;k++)
             {
@@ -69,7 +105,13 @@ namespace Holloway.Editor
                 Check(p.Act(Target.Spool,true,12),"tape");p.FinishInspection(false);
                 Check(p.Act(Target.Spool,true,12),"retry tape");p.FinishInspection(true);Until(p,Beat.Radio,dt);
                 Check(p.Act(Target.Radio,true,13) && !p.Act(Target.Radio,true,13),"PTT bounce");
-                Until(p,Beat.Listen,dt);Check(p.Act(Target.Radio,true,13),"listen");Until(p,Beat.End,dt);
+                Until(p,Beat.Listen,dt);Check(p.Act(Target.Radio,true,13),"listen");Until(p,Beat.Wardrobe,dt);
+                foreach (var step in new[]{Beat.Wardrobe,Beat.Cabinet,Beat.Return,Beat.Sleeve,Beat.Gallery,Beat.Cross,Beat.Middle,Beat.Below})
+                {
+                    Until(p,step,dt);
+                    Check(p.Advance(step) && !p.Advance(step),"duplicate "+step);
+                }
+                Until(p,Beat.Cleared,dt);
             }
             Debug.Log("[Holloway] Passage: checkpoint round trips and 32 progressions OK");
         }

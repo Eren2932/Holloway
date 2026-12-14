@@ -6,6 +6,25 @@ namespace Holloway
     // Called on stable landings only. Uses the actual baked hierarchy and gameplay Trace.
     public sealed partial class PassageWorld
     {
+        Beat probed;
+        void ProbeWing()
+        {
+            if (probed==p.Step || !wing.gameObject.activeInHierarchy || gateTravel<1) return;
+            if (From(Beat.Cross) && grilleTravel<1) return;
+            probed=p.Step;
+            Physics.SyncTransforms();
+            Path(5.73f,14.7f,5.73f,21.64f);
+            if (p.Step==Beat.Cabinet)
+            {
+                Probe(Target.Pendant,5.48f,21.68f);Probe(Target.Tooth,5.43f,21.59f);
+                Probe(Target.Sight,5.7f,24.02f);
+                if (intake.Opening<.17f) { Probe(Target.Closer,5.54f,21.59f); Probe(Target.Closer,5.54f,23.98f); }
+            }
+            if (p.Step==Beat.Sleeve) Probe(Target.Mitt,5.88f,18.57f);
+            if (p.Step==Beat.Gallery) Probe(Target.Bypass,5.98f,17.98f);
+            if (From(Beat.Cross)) Path(5.73f,17.98f,24,17.98f);
+            if (From(Beat.Below)) Probe(Target.Crank,24,17.85f);
+        }
         int checkedAnchor;
         void CheckLanding()
         {

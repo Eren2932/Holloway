@@ -15,6 +15,7 @@ namespace Holloway
         int selected,checkpoint,drag=-1;
         public void ReleaseTouch() { drag=-1; }
 #if UNITY_EDITOR
+        public int RehearsalBits { get; private set; }
         public bool Rehearsal { get; private set; }
 #endif
         float last;
@@ -28,7 +29,9 @@ namespace Holloway
             checkpoint=PlayerPrefs.GetInt(Key,0);
             Choosing=Passage.Valid(checkpoint);
 #if UNITY_EDITOR
-            Rehearsal=UnityEditor.SessionState.GetBool("Holloway.RecorderOnce",false);
+            RehearsalBits=UnityEditor.SessionState.GetInt("Holloway.WingOnce",0);
+            UnityEditor.SessionState.EraseInt("Holloway.WingOnce");
+            Rehearsal=RehearsalBits!=0 || UnityEditor.SessionState.GetBool("Holloway.RecorderOnce",false);
             UnityEditor.SessionState.EraseBool("Holloway.RecorderOnce");
             if (Rehearsal) Choosing=false;
 #endif
@@ -38,7 +41,7 @@ namespace Holloway
 #if UNITY_EDITOR
             if (Rehearsal) return;
 #endif
-            int bits=p.Snapshot(torch.Owned,torch.Lit);
+            int bits=p.Snapshot(torch.Owned,torch.SwitchOn,torch.Stowed);
             if (bits==0 || bits==checkpoint || !Passage.Valid(bits)) return;
             checkpoint=bits; PlayerPrefs.SetInt(Key,bits); PlayerPrefs.Save();
         }
@@ -177,7 +180,7 @@ namespace Holloway
             if (Choosing)
             {
                 Label(Area(0,-99,928,111),"H O L L O W A Y",62,Color.white);
-                Label(Area(0,7,880,67),(checkpoint&15)<3 ? "-2    /    Грузовой лифт 02" : "-1    /    Зал встречи",27,warm);
+                Label(Area(0,7,880,67),(checkpoint&15)<3 ? "-2    /    Грузовой лифт 02" : (checkpoint&15)>=12 ? "-1    /    Обходная галерея" : (checkpoint&15)>=9 ? "-1    /    Гардероб" : "-1    /    Зал встречи",27,warm);
                 Label(Area(0,127,911,75),"Новая игра заменит сохранение только у следующей площадки.",20,Color.white);
                 Button(Left,"Новая игра",false);Button(Right,"Продолжить",true);
             }

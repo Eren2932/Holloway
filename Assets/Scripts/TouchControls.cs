@@ -9,10 +9,11 @@ namespace Holloway
         public bool Run { get; private set; }
         public bool Low { get; private set; }
         public bool Interact { get; private set; }
+        public bool Pocket { get; private set; }
         public bool ToggleLight { get; private set; }
         public bool Resume { get; private set; }
         public bool Quit { get; private set; }
-        public Vector2 UseAt, TorchAt, RunAt, LowAt, ResumeAt, QuitAt;
+        public Vector2 UseAt, PocketAt, TorchAt, RunAt, LowAt, ResumeAt, QuitAt;
         public float Radius { get; private set; }
         Rect safe;
         int moveId = -1, viewId = -1;
@@ -27,7 +28,7 @@ namespace Holloway
             moveId = viewId = -1;
             Movement = Vector3.zero;
             Swipe = Vector2.zero;
-            Interact = ToggleLight = Resume = Quit = false;
+            Interact = Pocket = ToggleLight = Resume = Quit = false;
         }
 
         public void Clear()
@@ -48,6 +49,7 @@ namespace Holloway
             Radius = Mathf.Min(safe.height*.069f,safe.width*.054f);
             var corner = new Vector2(safe.xMax,safe.yMin);
             UseAt = corner + new Vector2(-3.95f,4.36f)*Radius;
+            PocketAt = corner + new Vector2(-1.55f,4.16f)*Radius;
             TorchAt = corner + new Vector2(-1.55f,6.62f)*Radius;
             RunAt = corner + new Vector2(-4.2f,1.64f)*Radius;
             LowAt = corner + new Vector2(-1.55f,1.64f)*Radius;
@@ -60,7 +62,7 @@ namespace Holloway
         public void Read(bool paused, bool canUse, bool hasTorch, bool buttons = true)
         {
             Layout();
-            Interact = ToggleLight = Resume = Quit = false;
+            Interact = Pocket = ToggleLight = Resume = Quit = false;
             Swipe = Vector2.zero;
             bool hasMove = false, hasView = false;
             // Non-allocating equivalent of Input.touches. Ownership is assigned only at Began.
@@ -86,6 +88,7 @@ namespace Holloway
                     if (buttons)
                     {
                         if (canUse && Hit(p,UseAt)) { Interact = true; continue; }
+                        if (hasTorch && Hit(p,PocketAt)) { Pocket=true; continue; }
                         if (hasTorch && Hit(p,TorchAt)) { ToggleLight = true; continue; }
                         if (Hit(p,RunAt)) { Run = !Run; Low = false; continue; }
                         if (Hit(p,LowAt)) { Low = !Low; Run = false; continue; }
@@ -132,6 +135,7 @@ namespace Holloway
             if (Input.GetKey(KeyCode.UpArrow)) Swipe += Vector2.up*turn;
             if (Input.GetKey(KeyCode.DownArrow)) Swipe += Vector2.down*turn;
             Interact |= buttons && canUse && Input.GetKeyDown(KeyCode.E);
+            Pocket |= buttons && hasTorch && Input.GetKeyDown(KeyCode.H);
             ToggleLight |= buttons && hasTorch && Input.GetKeyDown(KeyCode.F);
 #endif
         }

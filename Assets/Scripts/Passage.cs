@@ -6,10 +6,11 @@ namespace Holloway
     {
         Dormant, Call, Answer, Line, Thread, Number, Fetch, Align, Opening, Board,
         Compare, Pair, Ready, Closing, Rise, Landing, Hall, Names, Reply, Spool,
-        Tape, Route, Radio, Sending, Listen, Coast, End
+        Tape, Route, Radio, Sending, Listen, Coast, Wardrobe, Cabinet, Report, Return, Draft, Sleeve, Palm,
+        Gallery, Bucket, Cross, Middle, Whisper, Below, Permission, Cleared
     }
-    public enum Target { Log, Second, Lamp, Floor, Photo, Album, Names, Spool, Radio, Door, Rails, Tea, Coats }
-    public enum Sound { None, Cloth, Click, Water, Air, Handle, Cable, Scrape, Paper, Brake, Gate, Chime, Carrier, Dial, Voice }
+    public enum Target { Log, Second, Lamp, Floor, Photo, Album, Names, Spool, Radio, Door, Rails, Tea, Coats, Pendant, Closer, Tooth, Sight, Mitt, Bypass, Crank }
+    public enum Sound { None, Cloth, Click, Water, Air, Handle, Cable, Scrape, Paper, Brake, Gate, Chime, Carrier, Dial, Voice, Extract, Rubber, Swell, Rattle, Enamel, Inhale }
 
     // No timers in coroutines: modal pages, app suspension and pause all stop the same clock.
     public sealed class Passage
@@ -86,6 +87,41 @@ namespace Holloway
             new Cue(44.8f,Desk,"Оставь берег в общей линии. Я включу низ.",Sound.Click),
             new Cue(49,"Пост  /  под настил","[Стрелка отклоняется и остаётся на передаче]",Sound.Carrier)
         };
+        static readonly Cue[] Dry = {
+            new Cue(0,"Приёмный бак","[За толстым стеклом разгорается лампа]",Sound.Click),
+            new Cue(2.1f,Me,"Сато, вижу дно. Там чайник. Белый, вверх дном."),
+            new Cue(6.6f,Me,"Сухо. Можно принимать.",Sound.Carrier)
+        };
+        static readonly Cue[] Lifted = {
+            new Cue(0,"Вытяжка","[Семь плеч разом поднимаются на крючьях]",Sound.Extract),
+            new Cue(1.24f,"У самого уха","[Резина задевает щёку]",Sound.Rubber),
+            new Cue(3.9f,"Гардероб","[Вытяжка стихает. Один рукав не опустился.]",Sound.Cloth)
+        };
+        static readonly Cue[] Behind = {
+            new Cue(0,"Приёмная","[По стеклу с той стороны скользит ладонь]",Sound.Rubber),
+            new Cue(2.8f,Me,"Сато! Я её вижу!"),
+            new Cue(5.1f,Duty,"Тамбур перекосило. Сними воду с верхней двери.",Sound.Carrier),
+            new Cue(9.4f,Duty,"Тогда смогу отпустить рычаг и открыть ей отсюда.")
+        };
+        static readonly Cue[] Demonstration = {
+            new Cue(0,"Обходная галерея","[Пена поднимается до полосы соли]"),
+            new Cue(2.3f,"Первый пролёт","[Волна срывает ведро с решётки]",Sound.Swell),
+            new Cue(3.04f,"За поручнем","[Ведро ударяется о стойку]",Sound.Rattle)
+        };
+        static readonly Cue[] Lace = {
+            new Cue(0,"Аои  /  прямо под ногами","Рэн, у тебя шнурок…"),
+            new Cue(3.6f,"Под решёткой","[Вода ударяет снизу]",Sound.Swell),
+            new Cue(5.16f,Me,"…Манометр?",Sound.Water)
+        };
+        static readonly Cue[] Drops = {
+            new Cue(0,"Сверху","[Капли проходят по жёлобу]",Sound.Water),
+            new Cue(1.8f,"Приёмный бак","[Звенит эмаль]",Sound.Enamel),
+            new Cue(4,Me,"Сато. Она только что со мной говорила. Внизу."),
+            new Cue(9,Duty,"Ты же видел её в приёмной.",Sound.Carrier),
+            new Cue(12.8f,Me,"Да."),new Cue(15,"",""),
+            new Cue(18.1f,"Верхний пост","[Короткий захлёбывающийся вдох]",Sound.Inhale),
+            new Cue(21.4f,Duty,"Пускаю тебя на ноль. Слив открывай там.",Sound.Click)
+        };
         static readonly Cue[] Align = {new Cue(0,"Порог","[Пол ниже площадки]",Sound.Brake),new Cue(1.12f,"Порог","[Второй толчок]",Sound.Brake)};
         static readonly Cue[] Open = {new Cue(0,"","",Sound.Gate)};
         static readonly Cue[] Card = {new Cue(0,"","",Sound.Paper)};
@@ -156,6 +192,23 @@ namespace Holloway
             }
             return true;
         }
+        public bool Advance(Beat expected)
+        {
+            if (Step!=expected) return false;
+            switch (Step)
+            {
+                case Beat.Wardrobe: Enter(Beat.Cabinet,Open); break;
+                case Beat.Cabinet: Enter(Beat.Report,Dry); break;
+                case Beat.Return: Enter(Beat.Draft,Lifted); break;
+                case Beat.Sleeve: Enter(Beat.Palm,Behind); break;
+                case Beat.Gallery: Enter(Beat.Bucket,Demonstration); break;
+                case Beat.Cross: Enter(Beat.Middle); break;
+                case Beat.Middle: Enter(Beat.Whisper,Lace); break;
+                case Beat.Below: Enter(Beat.Permission,Drops); break;
+                default: return false;
+            }
+            return true;
+        }
         public void FinishInspection(bool confirm)
         {
             if (Step==Beat.Compare) { if (confirm) Enter(Beat.Pair,Pair); else Enter(Beat.Board); }
@@ -192,9 +245,17 @@ namespace Holloway
                 case Beat.Reply: if (Age>=11.7f) Enter(Beat.Spool); break;
                 case Beat.Route: if (Age>=41) Enter(Beat.Radio); break;
                 case Beat.Sending: if (Age>=6) Enter(Beat.Listen); break;
-                case Beat.Coast: if (Age>=52.5f) Enter(Beat.End); break;
+                case Beat.Coast: if (Age>=52.5f) Enter(Beat.Wardrobe); break;
+                case Beat.Report: if (Age>=9.7f) Enter(Beat.Return); break;
+                case Beat.Draft: if (Age>=5.8f) Enter(Beat.Sleeve); break;
+                case Beat.Palm: if (Age>=14.6f) Enter(Beat.Gallery); break;
+                case Beat.Bucket: if (Age>=4.8f) Enter(Beat.Cross); break;
+                case Beat.Whisper: if (Age>=7.2f) Enter(Beat.Below); break;
+                case Beat.Permission: if (Age>=26.5f) Enter(Beat.Cleared); break;
             }
         }
+        public string WorkshopGoal { get; private set; }
+        public void Hint(string hint) { WorkshopGoal=hint; }
         public string Goal(bool torch)
         {
             switch (Step)
@@ -216,7 +277,19 @@ namespace Holloway
                 case Beat.Sending: return "Передай сообщение Сато";
                 case Beat.Listen: return Age<6 ? "Дождись ответа берега" : "Отпусти клавишу передачи на радиопосту";
                 case Beat.Coast: return "Слушай берег";
-                case Beat.End: return Age<7 ? "Берег на линии. Дальше — за гардероб." : "Конец сборки  /  Зал остаётся открыт";
+                case Beat.Wardrobe: return "Найди гардероб слева от фотостены";
+                case Beat.Cabinet: return WorkshopGoal ?? "Найди кнопку у дальней двери";
+                case Beat.Report: return "Рассмотри дно бака";
+                case Beat.Return: return "Вернись через ряды штормовок";
+                case Beat.Draft: return "Подожди, пока стихнет вытяжка";
+                case Beat.Sleeve: return "Отведи рукав у армированного стекла";
+                case Beat.Palm: return "Не отводи взгляд от стекла";
+                case Beat.Gallery: return "Открой решётку напротив окна";
+                case Beat.Bucket: return "Смотри на ведро и белую полосу";
+                case Beat.Cross: case Beat.Middle: case Beat.Below: return WorkshopGoal ?? "Дойди по решётке до жёлоба";
+                case Beat.Whisper: return Age<3.6f ? "Посмотри под ноги" : "Пережди волну у поручня";
+                case Beat.Permission: return "Слушай верхний пост";
+                case Beat.Cleared: return "Рейс на ноль разрешён  /  Конец главы III";
                 default: return Chapter.Ending;
             }
         }
@@ -234,27 +307,34 @@ namespace Holloway
                     case Beat.Spool: case Beat.Tape: return 5;
                     case Beat.Radio: return 6;
                     case Beat.Listen: return 7;
-                    case Beat.End: return 8;
+                    case Beat.Wardrobe: return 8;
+                    case Beat.Cabinet: return 9;
+                    case Beat.Return: return 10;
+                    case Beat.Sleeve: return 11;
+                    case Beat.Gallery: case Beat.Cross: return 12;
+                    case Beat.Middle: return 13;
+                    case Beat.Below: return 14;
+                    case Beat.Cleared: return 15;
                     default: return 0;
                 }
             }
         }
-        static readonly Beat[] Saved = { Beat.Dormant,Beat.Board,Beat.Ready,Beat.Hall,Beat.Names,Beat.Spool,Beat.Radio,Beat.Listen,Beat.End };
-        public int Snapshot(bool owned,bool lit)
+        static readonly Beat[] Saved = { Beat.Dormant,Beat.Board,Beat.Ready,Beat.Hall,Beat.Names,Beat.Spool,Beat.Radio,Beat.Listen,Beat.Wardrobe,Beat.Cabinet,Beat.Return,Beat.Sleeve,Beat.Gallery,Beat.Middle,Beat.Below,Beat.Cleared };
+        public int Snapshot(bool owned,bool lit,bool stowed=false)
         {
             if (Anchor==0) return 0;
-            return Anchor | (owned?16:0) | (owned && lit?32:0) | (HasPhoto?64:0) | (Mounted?128:0) | (Replayed?256:0);
+            return Anchor | (owned?16:0) | (owned && lit?32:0) | (HasPhoto?64:0) | (Mounted?128:0) | (Replayed?256:0) | (owned && stowed?512:0) | (Step==Beat.Cross?1024:0);
         }
         public static bool Valid(int bits)
         {
             int a=bits&15;
-            return bits>0 && bits<512 && a>0 && a<Saved.Length && ((bits&32)==0 || (bits&16)!=0)
+            return bits>0 && bits<2048 && ((bits&1024)==0 || a==12) && ((bits&512)==0 || (bits&16)!=0) && a>0 && a<Saved.Length && ((bits&32)==0 || (bits&16)!=0)
                 && (bits&192)!=192 && (a<3 ? (bits&192)==0 : (bits&16)!=0);
         }
         public void Restore(int bits)
         {
             if (!Valid(bits)) throw new ArgumentException("Invalid landing");
-            Enter(Saved[bits&15]);
+            Enter((bits&1024)!=0 ? Beat.Cross : Saved[bits&15]);
             if (Step==Beat.Names) Age=6;
             Replayed=(bits&256)!=0; HasPhoto=(bits&64)!=0; Mounted=(bits&128)!=0;
         }
