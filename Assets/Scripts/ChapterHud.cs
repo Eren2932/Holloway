@@ -51,6 +51,12 @@ namespace Holloway
             shade.Apply(false,true);
         }
 
+        public void Resume(CameraRig rig)
+        {
+            elapsed=End;
+            rig.Wake(End);
+        }
+
         void Layout()
         {
             var r=Screen.safeArea;
@@ -139,13 +145,13 @@ namespace Holloway
             GUI.Label(rect,content,label);
         }
 
-        void Caption(string line, float fade, bool intro)
+        void Caption(string line, float fade, bool intro, string speaker="Вы")
         {
             float w=Mathf.Min(790*u,safe.width*(intro ? .9f : .59f));
             float y=safe.yMax-119*u+(1-fade)*5*u;
             var r=new Rect(safe.center.x-.5f*w,y,w,80*u);
             Gradient(new Rect(r.x-w*.12f,y-45*u,1.24f*w,153*u),.59f*fade);
-            Text(new Rect(r.x,y-18*u,w,33*u),"Вы",18,Gold,fade);
+            Text(new Rect(r.x,y-18*u,w,33*u),speaker,18,Gold,fade);
             Text(r,line,25,White,fade);
         }
 
@@ -243,7 +249,7 @@ namespace Holloway
             float y=safe.y+(32-18*compact)*u;
             float w=Mathf.Min(safe.width*.56f,572*u);
             Gradient(new Rect(x-159*u,y-55*u,w+200*u,175*u),show*(.47f-.2f*compact));
-            Text(new Rect(x,y,w,29*u),state.Complete ? "КОНЕЦ ГЛАВЫ" : "ТЕКУЩАЯ ЦЕЛЬ",16,Gold,show*(1-compact),TextAnchor.MiddleLeft);
+            Text(new Rect(x,y,w,29*u),state.Next.Active ? (state.Next.AtHall ? "III   /   ЗАЛ ВСТРЕЧИ" : "II   /   ЧЕЛОВЕК НАВЕРХУ") : "ТЕКУЩАЯ ЦЕЛЬ",16,Gold,show*(1-compact),TextAnchor.MiddleLeft);
             var line=new Rect(x,y+(34-22*compact)*u,w,51*u);
             Text(line,task,25-3*compact,White,show*(1-.28f*compact),TextAnchor.MiddleLeft);
             GUI.color=new Color(Gold.r,Gold.g,Gold.b,.88f*show);
@@ -265,7 +271,8 @@ namespace Holloway
                     Gradient(hint,.51f);
                     Text(hint,focus.Prompt,21,White,1);
                 }
-                if (state.Remaining>0) Caption(state.Notice,Mathf.SmoothStep(0,1,Mathf.Min(noticeAge,state.Remaining)/.23f),false);
+                if (!string.IsNullOrEmpty(state.Next.Text)) Caption(state.Next.Text,state.Next.Fade,false,state.Next.Source);
+                else if (state.Remaining>0) Caption(state.Notice,Mathf.SmoothStep(0,1,Mathf.Min(noticeAge,state.Remaining)/.23f),false);
             }
             GUI.color=saved;
         }

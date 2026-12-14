@@ -78,6 +78,23 @@ namespace Holloway
             targetPitch = pitch;
         }
 
+        // Pose writes a fresh local transform every frame. No forced look, no accumulated drift.
+        public void Hoist(float time)
+        {
+            float run=Mathf.Clamp01(Mathf.Min(time,19-time)*1.4f);
+            float impulse=.012f*Mathf.Exp(-3.7f*time)*Mathf.Sin(time*19);
+            if (time>18) impulse-=.014f*Mathf.Exp(-3.7f*(time-18))*Mathf.Sin((time-18)*19);
+            Eye.localPosition+=Vector3.up*(impulse+run*.0014f*Mathf.Sin(time*26));
+        }
+
+        public void Face(float heading)
+        {
+            pitch=targetPitch=6;
+            yaw=targetYaw=heading;
+            player.Body.localRotation=Quaternion.Euler(0,heading,0);
+            Pose(.02f,0);
+        }
+
         public void Look(Vector2 swipe, float dt)
         {
             // Swipe is integrated displacement in screen heights, independent of frame rate.
@@ -95,7 +112,7 @@ namespace Holloway
 
         public void Pose(float dt, float doorPush)
         {
-            float speed = player.Capsule.isGrounded ? player.Speed : 0;
+            float speed = player.Capsule.enabled && player.Capsule.isGrounded ? player.Speed : 0;
             effort = Mathf.MoveTowards(effort,player.Sprint,dt*(player.Sprint>effort ? .88f : .42f));
             lungs.volume = .46f*effort;
             lungs.pitch = 1+.27f*player.Sprint;

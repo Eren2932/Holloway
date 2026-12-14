@@ -7,7 +7,7 @@ namespace Holloway
         // Validate against actual final transforms, not a second copy of the layout.
         public static void Validate(Transform site, FloorPlan floor, PlayerController player, FlashlightController torch)
         {
-            if (site.GetComponentsInChildren<Interactable>().Length != floor.Items.Length+floor.Doors.Count+2 || floor.Doors.Count != 2)
+            if (site.GetComponentsInChildren<Interactable>().Length != floor.Items.Length+floor.Doors.Count+1 || floor.Doors.Count != 2)
                 Debug.LogError("[Holloway] Unexpected number of interactive targets");
             var start = player.Body.position + Vector3.up*player.EyeHeight;
             if (Physics.CheckCapsule(player.Body.position+Vector3.up*.39f,player.Body.position+Vector3.up*1.51f,
@@ -17,7 +17,7 @@ namespace Holloway
                 Debug.LogError("[Holloway] Unexpected starting state");
             if ((torch.transform.position-start).sqrMagnitude <= 2.2f*2.2f)
                 Debug.LogError("[Holloway] Torch reachable at spawn");
-            var call = site.GetComponentInChildren<LiftCall>();
+            var call = site.parent.GetComponentInChildren<LiftCall>();
             if (!call || Interactable.Trace(new Ray(new Vector3(14.7f,1.62f,9.57f),Vector3.right))!=call)
                 Debug.LogError("[Holloway] Lift gate not reachable");
             Probe(torch,new Vector3(2.76f,1.62f,-5));
@@ -31,7 +31,7 @@ namespace Holloway
                 if (item.Kind == Item.Warning) eye = new Vector3(5.4f,1.62f,4.15f);
                 if (item.Kind == Item.Line) eye = new Vector3(7.1f,1.62f,4.1f);
                 if (item.Kind == Item.Breaker) eye = new Vector3(-4.62f,1.62f,5.72f);
-                if (item.Kind == Item.Dispatch) eye = new Vector3(14.7f,1.62f,10);
+                if (item.Kind == Item.Dispatch) eye = new Vector3(14.7f,1.62f,10.94f);
                 Probe(item,eye);
             }
             foreach (var door in floor.Doors)

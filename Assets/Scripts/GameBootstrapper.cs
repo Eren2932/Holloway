@@ -17,6 +17,8 @@ namespace Holloway
         CorridorCues cues;
         PaperReader reader;
         bool paused, ready, framingDoor;
+        PassageWorld world;
+        PassageView overlay;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Begin()
@@ -46,6 +48,8 @@ namespace Holloway
             air = new Atmosphere(site,m,audio);
             cues = new CorridorCues(site,audio,air);
             torch = FlashlightController.Create(floor.Shelf,rig,m,audio);
+            world=new PassageWorld(site,floor,m,audio,chapter,player,torch);
+            overlay=new PassageView(chapter.Next,world.Sheet);
             LightBake.Finish(site);
             Physics.SyncTransforms();
             // Settle before the first visible frame, not on the first joystick tap.
@@ -54,16 +58,21 @@ namespace Holloway
             input.Layout();
             hud = new TouchHud();
             SceneCheck.Validate(site,floor,player,torch);
+            if (overlay.Choosing) AudioListener.pause=true;
+#if UNITY_EDITOR
+            if (overlay.Rehearsal) ResumeLanding(0);
+#endif
         }
 
         void Pause(bool value)
         {
             paused = value;
+            overlay.ReleaseTouch();
             input.ReleaseFingers();
             rig.StopLook();
             player.Stop();
             Time.timeScale = value ? 0 : 1;
-            AudioListener.pause = value;
+            AudioListener.pause = value || overlay.Choosing;
         }
 
         void OnApplicationPause(bool suspended)
@@ -76,12 +85,53 @@ namespace Holloway
             if (!focused && input != null) Pause(true);
         }
 
+        void ResumeLanding(int bits)
+        {
+#if UNITY_EDITOR
+            if (overlay.Rehearsal)
+            {
+                chapter.Tick(.02f,1,-12,false);
+                chapter.Use(Item.Breaker); chapter.Use(Item.Key); chapter.Use(Item.Line);
+                chapter.Tick(4,1,2,false);
+            }
+            else
+#endif
+                chapter.Resume(bits);
+            ready=true;
+            foreach (var item in floor.Items) item.RestoreUsed();
+            floor.Indicator.SetColor("_Glow",new Color(.11f,.84f,.49f));
+            cues.Resume();
+            storyHud.Resume(rig);
+            var next=chapter.Next;
+            bool atDesk=next.AtHall && next.Step!=Beat.Hall;
+            player.Capsule.enabled=false;
+            player.Body.position=next.AtHall ? (atDesk ? new Vector3(11.76f,PassageWorld.Deck+.025f,6.51f) :
+                new Vector3(14.77f,PassageWorld.Deck+.025f,10)) : new Vector3(15.23f,.025f,9.91f);
+            player.Capsule.enabled=true;
+            rig.Face(next.AtHall ? (atDesk ? 180 : -90) : 90);
+#if UNITY_EDITOR
+            if (overlay.Rehearsal)
+            {
+                player.Capsule.enabled=false;
+                player.Body.position=new Vector3(14.65f,.025f,10.71f);
+                player.Capsule.enabled=true;
+                rig.Face(78);
+            }
+#endif
+            if ((bits&16)!=0) torch.TakeAt(rig.Eye,true,(bits&32)!=0);
+            world.Apply();
+            Physics.SyncTransforms();
+            player.Capsule.Move(Vector3.down*.09f);
+            focus=Interactable.Trace(rig.View);
+        }
+
         void Update()
         {
             // Android maps system Back (including gesture navigation) to Escape.
             if (Input.GetKeyDown(KeyCode.Escape))
             {
-                if (!paused && chapter.Reading) reader.Close();
+                if (!paused && overlay.Modal) overlay.Cancel();
+                else if (!paused && chapter.Reading) reader.Close();
                 else Pause(!paused);
                 return;
             }
@@ -94,6 +144,29 @@ namespace Holloway
             }
             float dt = Mathf.Min(Time.deltaTime,.05f);
             if (dt<=0) return;
+            if (overlay.Choosing)
+            {
+                int load=overlay.Choose(dt);
+                if (load>=0)
+                {
+                    AudioListener.pause=false;
+                    input.Clear();
+                    if (load>0) ResumeLanding(load);
+                }
+                return;
+            }
+            var next=chapter.Next;
+            if (overlay.Modal)
+            {
+                overlay.Tick(dt);
+                if (!overlay.Modal)
+                {
+                    world.Apply();
+                    Physics.SyncTransforms();
+                    focus=Interactable.Trace(rig.View);
+                }
+                return;
+            }
             bool modal = storyHud.Intro || chapter.Reading;
             storyHud.Tick(rig,dt,torch.Owned);
             if (modal)
@@ -108,6 +181,16 @@ namespace Holloway
             if (input.Interact && focus!=null && Interactable.Trace(rig.View)==focus)
             {
                 focus.Use();
+                if (focus is StationTarget point && point.Kind==Target.Album && next.Mounted)
+                {
+                    overlay.Enlarge();
+                    overlay.Save(torch);
+                }
+                if (overlay.Modal)
+                {
+                    overlay.Begin(); input.ReleaseFingers(); rig.StopLook(); player.Stop();
+                    return;
+                }
                 if (focus==floor.Entrance) framingDoor = floor.Entrance.Introducing;
                 if (chapter.Reading)
                 {
@@ -118,14 +201,26 @@ namespace Holloway
                     return;
                 }
             }
-            rig.Look(input.Swipe,dt);
-            player.Move(input.Movement,input.Low,input.Run,dt);
-            bool changed = false;
-            foreach (var door in floor.Doors)
+            if (next.Active)
             {
-                float angle = door.Angle;
-                door.Tick(dt);
-                changed |= angle!=door.Angle;
+                bool locked=next.Locked;
+                var previous=next.Step;
+                next.Tick(dt,world.NearDesk);
+                world.Apply();
+                if (locked || previous!=next.Step || next.Step==Beat.Opening || input.Interact) Physics.SyncTransforms();
+                if (locked && !next.Locked) input.ReleaseFingers();
+            }
+            rig.Look(input.Swipe,dt);
+            if (!next.Locked) player.Move(input.Movement,input.Low,input.Run,dt);
+            bool changed = false;
+            if (!world.Upper)
+            {
+                foreach (var door in floor.Doors)
+                {
+                    float angle = door.Angle;
+                    door.Tick(dt);
+                    changed |= angle!=door.Angle;
+                }
             }
             // Return the HUD on movement, without dropping either touch or stopping the leaf.
             if (framingDoor && (!floor.Entrance.Introducing || input.Movement.sqrMagnitude>0 || input.Swipe.sqrMagnitude>0))
@@ -137,10 +232,11 @@ namespace Holloway
                 if (chapter.Entered || toDoor.sqrMagnitude>6.25f || Vector3.Dot(player.Body.forward,toDoor)<=0) push = 0;
             }
             rig.Pose(dt,push);
+            if (next.Step==Beat.Rise) rig.Hoist(next.Age);
             if (changed) Physics.SyncTransforms();
             var feet = player.Body.position;
             torch.Tick(dt,feet,input.ToggleLight);
-            air.Tick(dt);
+            if (!world.Upper) air.Tick(dt);
             chapter.Tick(dt,floor.Entrance.Depth(feet),floor.Airlock.Depth(feet),torch.Owned);
             if (!ready && chapter.Ready)
             {
@@ -148,19 +244,22 @@ namespace Holloway
                 floor.Indicator.SetColor("_Glow",new Color(.11f,.84f,.49f));
                 air.Surge();
             }
-            cues.Tick(chapter,feet,torch.Owned && torch.Lit,dt);
+            if (!world.Upper) cues.Tick(chapter,feet,torch.Owned && torch.Lit,dt);
+            if (next.Active) overlay.Save(torch);
             focus = Interactable.Trace(rig.View);
             if (focus==floor.Entrance && floor.Entrance.Introducing) focus = null;
+            if ((next.Locked || next.AtHall) && focus is LiftCall) focus=null;
             hud.Tick(focus!=null,dt);
         }
 
         void OnGUI()
         {
             if (hud == null || Event.current.type != EventType.Repaint) return;
+            if (!paused && (overlay.Choosing || overlay.Modal)) { overlay.Draw(); return; }
             if (!paused && framingDoor) return;
             if (paused || (!storyHud.Intro && !chapter.Reading))
                 hud.Draw(input,paused,focus!=null,torch.Owned,torch.Lit);
-            if (!paused) storyHud.Draw(focus);
+            if (!paused) { storyHud.Draw(focus); if (!chapter.Reading) overlay.Draw(); }
         }
 
         void OnDestroy()

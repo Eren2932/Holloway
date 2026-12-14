@@ -58,7 +58,21 @@ namespace Holloway
             if (Entered && Ready && airlockDepth > .32f) Beyond = true;
         }
 
-        public void Close() { Page = -1; }
+        public readonly Passage Next = new Passage();
+        public void Close()
+        {
+            bool call = Page==(int)Item.Dispatch && Complete && Beyond;
+            Page = -1;
+            if (call) Next.Start();
+        }
+
+        public void Resume(int bits)
+        {
+            Next.Restore(bits);
+            Entered = Beyond = Complete = Power = Routed = HasKey = true;
+            Page = -1;
+            Remaining = lockFeedback = 0;
+        }
         public void Use(Item item)
         {
             if (Reading) return;
@@ -94,7 +108,7 @@ namespace Holloway
         public bool CanOpen(bool terminal) => !terminal || Ready;
         public string Objective(bool torch)
         {
-            if (Complete) return Ending;
+            if (Complete) return Next.Goal(torch);
             if (!Entered) return torch ? "Выйди из лазарета" : FirstTask;
             if (!Power) return "Подай питание в щитовой";
             if (!HasKey) return "Возьми ключ Б-02 со стола в щитовой";

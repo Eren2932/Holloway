@@ -47,18 +47,16 @@ namespace Holloway
             var lift = Node(site,"Freight lift",new Vector3(16.35f,0,10),-90);
             foreach (int side in new[]{-1,1})
             {
-                Box(lift,"Gate",new Vector3(.448f*side,1.18f,0),new Vector3(.885f,2.36f,.16f),m.Door,true);
-                Box(lift,"Post",new Vector3(.93f*side,1.2f,0),new Vector3(.095f,2.4f,.29f),m.Trim,true);
-                for (int i=0;i<5;i++) Box(lift,"Rib",new Vector3(side*(.11f+i*.156f),1.18f,.088f),new Vector3(.031f,2.31f,.03f),m.Rust);
+                Box(lift,"Pocket",new Vector3(1.05f*side,1.2f,.08f),new Vector3(.6f,2.4f,.16f),m.Door,true);
+                Box(lift,"Post",new Vector3(.78f*side,1.2f,.16f),new Vector3(.06f,2.4f,.055f),m.Trim,true);
             }
-            LiftCall.Bind(lift,state,bank);
             Box(lift,"Header",new Vector3(0,2.45f,0),new Vector3(2,.16f,.27f),m.Trim);
-            var log = Node(lift,"Recorder",new Vector3(.44f,1.34f,.177f));
-            Box(log,"Body",Vector3.zero,new Vector3(.53f,.68f,.144f),m.Trim,true);
+            var log = Node(lift,"Recorder",new Vector3(1.012f,1.34f,.267f));
+            Box(log,"Body",Vector3.zero,new Vector3(.48f,.68f,.144f),m.Trim,true);
             Box(log,"Display",new Vector3(0,.09f,.078f),new Vector3(.45f,.29f,.019f),lamp);
             for (int i=0;i<4;i++) Box(log,"Record",new Vector3(-.046f,.18f-i*.056f,.092f),new Vector3(.28f,.019f,.013f),m.Trim);
-            Box(log,"Play",new Vector3(0,-.18f,.095f),new Vector3(.13f,.064f,.06f),brass);
-            slots[5] = ChapterItem.Bind(log,state,Item.Dispatch,new Vector3(.67f,.85f,.31f),bank);
+            Box(log,"Play",new Vector3(0,-.18f,.095f),new Vector3(.13f,.064f,.06f),new Material(brass));
+            slots[5] = ChapterItem.Bind(log,state,Item.Dispatch,new Vector3(.535f,.85f,.31f),bank);
             Markings.Place(site,m);
             return lamp;
         }

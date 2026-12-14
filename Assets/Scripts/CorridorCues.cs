@@ -22,6 +22,11 @@ namespace Holloway
             gate = sound.Source(Parts.Node(site,"Return",new Vector3(14.7f,1.55f,10)),true);
         }
 
+        public void Resume()
+        {
+            first=relay=last=answered=routed=enteredRoom=found=true;
+        }
+
         public void Tick(Chapter chapter, Vector3 p, bool lit, float dt)
         {
             if (!found && lit && p.z < 0)

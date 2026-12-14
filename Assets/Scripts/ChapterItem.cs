@@ -5,7 +5,7 @@ namespace Holloway
     public sealed class ChapterItem : Interactable
     {
         public Item Kind { get; private set; }
-        public override string Prompt => Chapter.Titles[(int)Kind];
+        public override string Prompt => Kind==Item.Dispatch ? chapter.Next.LogPrompt : Chapter.Titles[(int)Kind];
         Chapter chapter;
         AudioSource source;
         AudioClip effect;
@@ -13,6 +13,7 @@ namespace Holloway
         Transform lever;
         Material lamp;
         bool switching;
+        float logDelay;
         float travel;
         Quaternion initial;
 
@@ -41,9 +42,31 @@ namespace Holloway
             return item;
         }
 
+        public void RestoreUsed()
+        {
+            if (Kind!=Item.Key && Kind!=Item.Breaker && Kind!=Item.Line) return;
+            target.enabled=false;
+            if (lever)
+            {
+                lever.localRotation=Quaternion.Euler(-38,0,0);
+                lamp.SetColor("_Glow",new Color(.11f,.84f,.49f));
+            }
+            else foreach (var r in GetComponentsInChildren<Renderer>()) r.enabled=false;
+        }
+
         public override void Use()
         {
             if (chapter.Reading || !target.enabled) return;
+            if (Kind==Item.Dispatch)
+            {
+                if (Time.time<logDelay) return;
+                logDelay=Time.time+.48f;
+            }
+            if (Kind==Item.Dispatch && chapter.Next.LogAction)
+            {
+                chapter.Next.UseLog();
+                return;
+            }
             chapter.Use(Kind);
             if (Kind == Item.Key)
             {

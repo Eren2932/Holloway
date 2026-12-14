@@ -50,7 +50,8 @@ namespace Holloway.Editor
                 !signs || signs.bytes.Length != 512*512*3)
                 throw new BuildFailedException("Missing Cyrillic font or invalid RGB sign atlas");
             VerifyChapter();
-            Debug.Log("[Holloway] Chapter 1: resources and progression OK");
+            PassageGuard.Verify();
+            Debug.Log("[Holloway] I - III.06: resources and progression OK");
         }
 
         static void VerifyChapter()
@@ -92,13 +93,18 @@ namespace Holloway.Editor
                 state.Tick(.02f,-1,-12,false);
                 if (!state.Beyond || !state.Entered) throw new BuildFailedException("Progress lost on return");
                 state.Use(Item.Dispatch);
-                if (!state.Complete || state.Page!=(int)Item.Dispatch || state.Objective(true)!=Chapter.Ending)
+                if (!state.Complete || state.Page!=(int)Item.Dispatch || state.Next.Active)
                     throw new BuildFailedException("Missing lift journal");
+                state.Close();
+                if (!state.Complete || state.Next.Step!=Beat.Call)
+                    throw new BuildFailedException("Call must start only after dispatch closes");
+                state.Next.Tick(1,false);
+                state.Use(Item.Dispatch);
                 state.Close();
                 state.Use(Item.Memo);
                 state.Close();
-                if (state.Reading || state.Objective(false)!=Chapter.Ending)
-                    throw new BuildFailedException("Ending regressed after reading");
+                if (state.Reading || !state.Complete || state.Next.Step!=Beat.Call || state.Next.Age!=1 || state.Objective(false)==Chapter.Ending)
+                    throw new BuildFailedException("Rereading reset the live call");
             }
         }
     }

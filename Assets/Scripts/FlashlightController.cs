@@ -68,6 +68,20 @@ namespace Holloway
             button.PlayOneShot(click,.57f);
         }
 
+        public void TakeAt(Transform dock, bool instant=false, bool on=true)
+        {
+            if (Owned) return;
+            transform.SetPositionAndRotation(dock.position,dock.rotation);
+            Use();
+            if (instant)
+            {
+                equip=1; triggered=true;
+                lit=lens.enabled=beam.enabled=on;
+                button.Stop();
+                Tick(.02f,rig.Eye.position,false);
+            }
+        }
+
         // One real spotlight drives the single-pass diffuse shader. No extra light pass.
         void PublishBeam()
         {

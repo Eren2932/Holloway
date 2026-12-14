@@ -27,7 +27,7 @@ namespace Holloway
             player = p;
             audio = sound;
             // One floor collider across the entire plan: no controller bumps on room seams.
-            Box(root,"Subfloor",new Vector3(5,-.1f,2),new Vector3(25,.2f,21),m.Floor,true);
+            Box(root,"Subfloor",new Vector3(4.425f,-.1f,2),new Vector3(23.85f,.2f,21),m.Floor,true);
             Box(root,"Soffit",new Vector3(5,3.1f,2),new Vector3(25,.2f,21),m.Ceiling,true);
             Wall(-4.5f,-7,4,-7);
             Wall(-4.5f,-7,-4.5f,0);
@@ -60,7 +60,8 @@ namespace Holloway
             Portal(12,10,90,true);
             Wall(12,8.65f,16.55f,8.65f);
             Wall(12,11.35f,16.55f,11.35f);
-            Wall(16.55f,8.65f,16.55f,11.35f);
+            // Full-height pockets behind the two jambs; the former end wall sealed the car.
+            Box(root,"Crown",new Vector3(16.26f,2.7f,10),new Vector3(.18f,.6f,2.7f),m.Wall,true);
             ServiceDetails.Dress(root,m);
             Shelf = Ward.Build(root,m);
             SwitchRoom.Build(root,m,audio,chapter,Items);
