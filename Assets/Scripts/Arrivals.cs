@@ -5,7 +5,8 @@ namespace Holloway
 {
     public sealed partial class PassageWorld
     {
-        Transform nameTag,returned,orange,roll,shiftHandle,needle,routeLamp,transmit,receive;
+        readonly Transform[] yellowLeaves=new Transform[2];
+        Transform moriTag,nameTag,returned,orange,roll,shiftHandle,needle,routeLamp,transmit,receive;
         SatoPerformance keeper;
         readonly Transform[] rescueGrips=new Transform[2];
         int testedGrip;
@@ -58,7 +59,9 @@ namespace Holloway
         {
             Box(hall,"Subfloor",V(9.925f,-.1f,10),V(12.85f,.2f,12.6f),m.Hall,true);
             Box(hall,"Soffit",V(9.925f,3.64f,10),V(12.85f,.2f,12.6f),m.Ceiling,true);
-            Box(hall,"Plaster",V(3.57f,1.77f,10),V(.14f,3.54f,12.6f),m.Wall,true);
+            Box(hall,"Plaster",V(3.57f,1.77f,6.25f),V(.14f,3.54f,5.1f),m.Wall,true);
+            Box(hall,"Plaster",V(3.57f,1.77f,13.75f),V(.14f,3.54f,5.1f),m.Wall,true);
+            Box(hall,"Header",V(3.57f,2.98f,10),V(.14f,1.12f,2.4f),m.Wall,true);
             Box(hall,"Header",V(16.25f,3,10),V(.2f,1.1f,12.6f),m.Band,true);
             var yellow=new Material(m.Ochre);yellow.SetFloat("_Smoothness",.44f);
             for(int j=-1;j<=1;j+=2)
@@ -76,13 +79,14 @@ namespace Holloway
                 Box(hall,"Aisle",V(9.8f,.001f,10+.692f*j),V(11.82f,.002f,.032f),m.Ochre);
                 for(int k=0;k<3;k++) Bench(k==0 ? 6.95f : k==1 ? 8.65f : 10.55f,10+1.98f*j,k==0);
                 Box(hall,"Track",V(3.796f,1.255f,10+j*1.28f),V(.252f,2.51f,.146f),m.Trim);
-                Box(hall,"Rescue leaf",V(3.764f,1.22f,10+j*.61f),V(.2f,2.44f,1.202f),yellow,true);
-                for(int k=0;k<4;k++) Box(hall,"Fold",V(3.89f,.26f+k*.598f,10+j*.61f),V(.067f,.072f,1.05f),m.Rust);
-                var grip=rescueGrips[j<0?0:1]=Node(hall,"Rescue handle",V(3.994f,1.19f,10+.27f*j));
+                var half=yellowLeaves[j<0?0:1]=Node(hall,"Sliding frame",Vector3.zero);
+                Box(half,"Rescue leaf",V(3.764f,1.22f,10+j*.61f),V(.2f,2.44f,1.222f),yellow,true);
+                for(int k=0;k<4;k++) Box(half,"Fold",V(3.89f,.26f+k*.598f,10+j*.61f),V(.067f,.072f,1.05f),m.Rust);
+                var grip=rescueGrips[j<0?0:1]=Node(half,"Rescue handle",V(3.994f,1.19f,10+.27f*j));
                 Tube(grip,"Grip",Vector3.zero,.038f,.46f,Vector3.zero,m.Trim);
                 for(int k=-1;k<=1;k+=2)
                 {
-                    Tube(hall,"Backing rose",V(3.874f,1.19f+.19f*k,10+.27f*j),.067f,.02f,V(0,0,90),m.Rust);
+                    Tube(half,"Backing rose",V(3.874f,1.19f+.19f*k,10+.27f*j),.067f,.02f,V(0,0,90),m.Rust);
                     Tube(grip,"Return",V(-.074f,.19f*k,0),.026f,.15f,V(0,0,90),m.Trim);
                 }
                 LightBake.NoCast(grip);
@@ -135,7 +139,7 @@ namespace Holloway
             Kiosk();
             StationLight.Arrivals(hall);
             Waterlines.Arrivals(hall,m);
-            LightBake.Finish(hall,true,cloakGate,nameTag,returned,shiftHandle,orange,roll,needle,routeLamp,transmit,receive,rescueGrips[0],rescueGrips[1]);
+            LightBake.Finish(hall,true,cloakGate,nameTag,returned,shiftHandle,orange,roll,needle,routeLamp,transmit,receive,rescueGrips[0],rescueGrips[1],yellowLeaves[0],yellowLeaves[1],moriTag);
             WaterSurface.Seep(hall,m);
         }
         void Kiosk()
@@ -193,6 +197,7 @@ namespace Holloway
                 Box(hall,"Slider",V(10.238f,y,5.46f),V(1.46f,.062f,.041f),m.Trim);
                 var tag=Ink(hall,12+i,V(i==0 ? 9.867f : 10.598f,y,5.502f),.682f,.203f);
                 if (i==1) nameTag=tag;
+                if (i==2) moriTag=tag;
             }
             Box(hall,"Changeover",V(10.238f,1.125f,5.457f),V(.39f,.114f,.065f),m.Rust);
             shiftHandle=Node(hall,"Shift latch",V(10.238f,1.125f,5.492f));
@@ -247,6 +252,7 @@ namespace Holloway
             bool talking=p.Step==Beat.Sending || p.Step==Beat.Listen;
             Show(transmit,talking); Show(receive,!talking);
             radioKey.Hold(talking,!radioInitialised);radioInitialised=true;
+            if (p.InShift) AnimateShift();
             needle.localRotation=Quaternion.Euler(0,0,talking ? -36 : p.Step==Beat.Coast ? -15+18*Mathf.Sin(18*t) : 39);
         }
     }

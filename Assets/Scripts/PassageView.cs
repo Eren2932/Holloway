@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Holloway
 {
-    public sealed class PassageView
+    public sealed partial class PassageView
     {
         const string Key="holloway.landing.v1";
         readonly Passage p;
@@ -13,7 +13,7 @@ namespace Holloway
         GUIStyle style;
         float u,cx,cy,age,mix,cursor;
         int selected,checkpoint,drag=-1;
-        public void ReleaseTouch() { drag=-1; }
+        public void ReleaseTouch() { drag=seamFinger=-1; }
 #if UNITY_EDITOR
         public int RehearsalBits { get; private set; }
         public bool Rehearsal { get; private set; }
@@ -76,7 +76,7 @@ namespace Holloway
             }
             return -1;
         }
-        public void Begin() { age=cursor=mix=0;selected=0;drag=-1; }
+        public void Begin() { age=cursor=mix=0;pair=0;selected=0;drag=-1; ResetRolls(); }
         public void Cancel()
         {
             if (Panorama) Panorama=false;
@@ -87,6 +87,8 @@ namespace Holloway
         {
             Layout();age+=dt;
             if (age<.24f) return;
+            if (p.Step==Beat.Deduce) { InferenceInput();return; }
+            if (p.InGlass && !Panorama) { GlassInput(); return; }
             if (Panorama)
             {
                 if (Hit(Right) || Input.GetKeyDown(KeyCode.E)) Cancel();
@@ -173,6 +175,19 @@ namespace Holloway
             if (cursor==selected) Label(Area(0,137,917,61),Addresses[selected],26,warm);
             Button(Left,"Свернуть",false);Button(Right,selected==2 ? "Показать Сато" : "Тянуть вправо",true);
         }
+        static string LandingName(int bits)
+        {
+            int a=Passage.Landing(bits);
+            if (a>=42) return "-1    /    "+(a==46 ? "К служебному спуску" : "Голос под сиденьем");
+            if (a>=36) return "-1    /    Три фамилии";
+            if (a>=32) return "-1    /    Приёмная насосной";
+            if (a==31) return "-1    /    У жёлтой двери";
+            if (a==30) return "-1    /    Возвращение в зал";
+            if (a==26) return "0    /    Настил · ленты сцеплены";
+            if (a==25 && (bits>>13)==0 || a==27 && ((bits>>13)&3)!=0) return "0    /    Настил · самописец";
+            if (a>=16) return "0    /    Верхний пост";
+            return a<3 ? "-2    /    Грузовой лифт 02" : a>=12 ? "-1    /    Обходная галерея" : a>=9 ? "-1    /    Гардероб" : "-1    /    Зал встречи";
+        }
         public void Draw()
         {
             if (!Choosing && !Modal && !p.ShowingFirst) return;
@@ -183,7 +198,7 @@ namespace Holloway
             if (Choosing)
             {
                 Label(Area(0,-99,928,111),"H O L L O W A Y",62,Color.white);
-                Label(Area(0,7,880,67),(checkpoint&15)<3 ? "-2    /    Грузовой лифт 02" : (checkpoint&15)>=12 ? "-1    /    Обходная галерея" : (checkpoint&15)>=9 ? "-1    /    Гардероб" : "-1    /    Зал встречи",27,warm);
+                Label(Area(0,7,880,67),LandingName(checkpoint),27,warm);
                 Label(Area(0,127,911,75),"Новая игра заменит сохранение только у следующей площадки.",20,Color.white);
                 Button(Left,"Новая игра",false);Button(Right,"Продолжить",true);
             }
@@ -196,6 +211,8 @@ namespace Holloway
                 Label(Area(-190,245,556,109),"Одиннадцать синих ступеней. Лестница шла прямо под эти скамьи.",22,Color.white);
                 Button(Right,"Отойти",true);
             }
+            else if (p.Step==Beat.Deduce) Inference();
+            else if (p.InGlass && p.Inspecting) DrawGlass();
             else if (p.Step==Beat.Compare) Both();
             else if (p.Step==Beat.Tape) Route();
             else Card(0,0,-63,405,Mathf.Clamp01(Mathf.Min(p.Age,7.8f-p.Age)*2.4f));

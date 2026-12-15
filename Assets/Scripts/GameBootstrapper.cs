@@ -151,7 +151,9 @@ namespace Holloway
                 rig.Face(78);
             }
 #endif
-            if ((bits&15)>=8) world.RestoreWing(bits&15,rig);
+            int anchor=Passage.Landing(bits);
+            if (anchor>=16) world.RestoreZero(anchor,rig);
+            else if (anchor>=8) world.RestoreWing(anchor,rig);
             if ((bits&16)!=0) { torch.TakeAt(rig.Eye,true,(bits&32)!=0); if ((bits&512)!=0) torch.Stow(true,true); }
             world.Apply();
             Physics.SyncTransforms();
@@ -164,7 +166,7 @@ namespace Holloway
             // Android maps system Back (including gesture navigation) to Escape.
             if (Input.GetKeyDown(KeyCode.Escape))
             {
-                if (!paused && overlay.Modal) overlay.Cancel();
+                if (!paused && overlay.Modal) { overlay.Cancel(); if (chapter.Next.InGlass) overlay.Save(torch); }
                 else if (!paused && chapter.Reading) reader.Close();
                 else Pause(!paused);
                 return;
@@ -196,8 +198,10 @@ namespace Holloway
             if (overlay.Modal)
             {
                 overlay.Tick(dt);
+                if (next.Step==Beat.Shirts) overlay.Save(torch);
                 if (!overlay.Modal)
                 {
+                    if (next.InGlass) overlay.Save(torch);
                     world.Apply();
                     Physics.SyncTransforms();
                     focus=Interactable.Trace(rig.View);
@@ -213,14 +217,16 @@ namespace Holloway
                 if (!storyHud.Intro && !chapter.Reading) focus = Interactable.Trace(rig.View);
                 return;
             }
-            input.Read(false,focus!=null,torch.Owned,!framingDoor);
+            input.Read(false,focus!=null,torch.Owned,!framingDoor,next.CanListen);
+            // The portable key wins a simultaneous threshold crossing. No second action on that tap.
+            if (input.LowerLine && next.ReceiveLower()) overlay.Save(torch);
             if (!input.Interact && input.Pocket && torch.Owned)
             {
                 if (world.Carrying) world.ReturnSwitch();
                 else torch.Stow(!torch.Stowed);
             }
             // Act on the target the player actually saw, before turning or advancing this frame.
-            if (input.Interact && focus!=null && Interactable.Trace(rig.View)==focus)
+            if (!input.LowerLine && input.Interact && focus!=null && Interactable.Trace(rig.View)==focus)
             {
                 focus.Use();
                 if (focus is StationTarget point && point.Kind==Target.Album && next.Mounted)
@@ -252,6 +258,7 @@ namespace Holloway
                 next.Tick(speech.Delta(next.Text,dt),world.NearDesk);
                 world.Apply();
                 bool wingMoved=world.TickWing(dt);
+                if (next.Step==Beat.Unseal) wingMoved=true;
                 if (wingMoved || locked || previous!=next.Step || next.Step==Beat.Opening || input.Interact) Physics.SyncTransforms();
                 // The interlock closes the threshold; feet and view remain live inside.
             }
@@ -277,7 +284,7 @@ namespace Holloway
                 if (chapter.Entered || toDoor.sqrMagnitude>6.25f || Vector3.Dot(player.Body.forward,toDoor)<=0) push = 0;
             }
             rig.Pose(dt,push);
-            if (next.Step==Beat.Rise) rig.Hoist(next.Age);
+            if (next.RunningLift) rig.Hoist(next.Age);
             if (world.Upper) world.AfterPose();
             if (changed) Physics.SyncTransforms();
             var feet = player.Body.position;
@@ -336,7 +343,7 @@ namespace Holloway
             if (!storyHud.Intro && !chapter.Reading)
                 hud.Draw(input,false,focus!=null,torch.Owned,torch.Lit,torch.Stowed,world.Carrying);
             storyHud.Draw(focus);
-            if (!chapter.Reading) overlay.Draw();
+            if (!chapter.Reading) { overlay.Draw(); overlay.ShowMeter(); }
         }
 
         void OnDestroy()

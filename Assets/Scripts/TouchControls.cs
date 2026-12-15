@@ -9,6 +9,7 @@ namespace Holloway
         public bool Run { get; private set; }
         public bool Low { get; private set; }
         public bool Interact { get; private set; }
+        public bool LowerLine { get; private set; }
         public bool Pocket { get; private set; }
         public bool ToggleLight { get; private set; }
         public bool Resume { get; private set; }
@@ -28,7 +29,7 @@ namespace Holloway
             moveId = viewId = -1;
             Movement = Vector3.zero;
             Swipe = Vector2.zero;
-            Interact = Pocket = ToggleLight = Resume = Quit = false;
+            LowerLine = Interact = Pocket = ToggleLight = Resume = Quit = false;
         }
 
         public void Clear()
@@ -59,10 +60,10 @@ namespace Holloway
 
         bool Hit(Vector2 p, Vector2 button) => (p-button).sqrMagnitude <= Radius*Radius*1.27f;
 
-        public void Read(bool paused, bool canUse, bool hasTorch, bool buttons = true)
+        public void Read(bool paused, bool canUse, bool hasTorch, bool buttons = true, bool portable = false)
         {
             Layout();
-            Interact = Pocket = ToggleLight = Resume = Quit = false;
+            LowerLine = Interact = Pocket = ToggleLight = Resume = Quit = false;
             Swipe = Vector2.zero;
             bool hasMove = false, hasView = false;
             // Non-allocating equivalent of Input.touches. Ownership is assigned only at Began.
@@ -87,6 +88,7 @@ namespace Holloway
                     }
                     if (buttons)
                     {
+                        if (portable && PassageView.Portable(safe).Contains(p)) { LowerLine=true; continue; }
                         if (canUse && Hit(p,UseAt)) { Interact = true; continue; }
                         if (hasTorch && Hit(p,PocketAt)) { Pocket=true; continue; }
                         if (hasTorch && Hit(p,TorchAt)) { ToggleLight = true; continue; }
@@ -134,6 +136,7 @@ namespace Holloway
             if (Input.GetKey(KeyCode.RightArrow)) Swipe += Vector2.right*turn;
             if (Input.GetKey(KeyCode.UpArrow)) Swipe += Vector2.up*turn;
             if (Input.GetKey(KeyCode.DownArrow)) Swipe += Vector2.down*turn;
+            LowerLine |= buttons && portable && Input.GetKeyDown(KeyCode.R);
             Interact |= buttons && canUse && Input.GetKeyDown(KeyCode.E);
             Pocket |= buttons && hasTorch && Input.GetKeyDown(KeyCode.H);
             ToggleLight |= buttons && hasTorch && Input.GetKeyDown(KeyCode.F);

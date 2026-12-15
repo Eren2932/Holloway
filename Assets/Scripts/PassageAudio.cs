@@ -29,7 +29,7 @@ namespace Holloway
         }
         public void Mix(Beat s,float t)
         {
-            float f=s==Beat.Rise ? Mathf.Clamp01(Mathf.Min(t,19-t)*.5f) : 0;
+            float f=s==Beat.Rise || s==Beat.Hoist || s==Beat.Lowering ? Mathf.Clamp01(Mathf.Min(t,19-t)*.5f) : 0;
             motor.pitch=1.48f+.62f*f; motor.volume=.44f*f;
             if (air.gameObject.activeInHierarchy && !air.isPlaying) air.Play();
         }

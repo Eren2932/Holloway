@@ -53,7 +53,7 @@ namespace Holloway.Editor
             if (AssetDatabase.IsValidFolder("Assets/Resources/VoiceRU") ||
                 AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Resources/VoiceIndex.txt")) VoiceGuard.Verify();
             else Debug.Log("[Holloway] Subtitle edition, no RU recordings installed");
-            Debug.Log("[Holloway] I - III.08: resources and progression OK");
+            Debug.Log("[Holloway] I - IV.12: resources and progression OK");
         }
 
         static void VerifyChapter()

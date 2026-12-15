@@ -93,7 +93,7 @@ namespace Holloway
         }
         public bool TickWing(float dt)
         {
-            if (!From(Beat.Wardrobe)) return false;
+            if (!From(Beat.Wardrobe) || (dt>0 && p.InGlass && (p.OnZero || p.Locked))) return false;
             var feet=walker.Body.position;
             Show(wing,true);
             bool ready=From(Beat.Cabinet);

@@ -15,7 +15,8 @@ namespace Holloway
         readonly SurfaceLibrary m;
         readonly Material print, red, button, indicator;
         readonly PushKey floorKey,readerKey;
-        readonly Transform landingKey;
+        readonly Transform landingKey, levelZero, warning, clearPlate;
+        readonly Material floorLegend;
         readonly Transform[] leaves=new Transform[2];
         readonly Dictionary<Target,StationTarget> targets=new Dictionary<Target,StationTarget>();
         readonly BoxCollider barrier;
@@ -108,6 +109,7 @@ namespace Holloway
             Box(car,"Transom",V(16.62f,2.36f,10),V(.15f,.3f,1.53f),m.Trim,true);
             bottom=Ink(car,1,V(16.707f,2.35f,10),.57f,.215f,90);
             top=Ink(car,2,V(16.71f,2.35f,10),.57f,.215f,90);
+            levelZero=Ink(car,0,V(16.71f,2.35f,10),.57f,.215f,90);
             Box(car,"Inspection light",V(18,2.447f,10),V(1.32f,.09f,.45f),m.Lens);
             for(int k=-4;k<=4;k++) Box(car,"Guard",V(18+.15f*k,2.391f,10),V(.019f,.025f,.49f),m.Trim);
             for(int k=0;k<7;k++) Box(car,"Tread",V(16.73f+.393f*k,.002f,10),V(.02f,.004f,2),m.Rust);
@@ -120,11 +122,16 @@ namespace Holloway
             Ink(slot,-2,Vector3.zero,.31f,.194f,180);
             Box(slot,"Loose end",V(.106f,-.15f,-.01f),V(.015f,.165f,.02f),red).localRotation=Quaternion.Euler(0,0,-16);
             Hot(car,Target.Second,V(18.45f,1.442f,10.995f),V(.68f,.69f,.245f));
-            Ink(car,5,V(17.58f,1.76f,11.064f),.715f,.165f,180);
+            warning=Ink(car,5,V(17.58f,1.76f,11.064f),.715f,.165f,180);
             var keywell=Node(car,"Floor selector",V(17.58f,1.481f,11.042f),180);
             floorKey=Hardware.RectKey(keywell,Vector3.zero,.736f,.196f,m,m.Ochre);
             var legend=Ink(floorKey.transform,4,V(0,0,.0315f),.715f,.178f);
+            floorLegend=new Material(print);
+            legend.GetComponent<MeshRenderer>().sharedMaterial=floorLegend;
             LightBake.NoCast(legend);
+            zeroPrint=m.Print(SurfaceLibrary.Image("Print/ZeroSigns"));
+            zeroPrint.Emit(new Color(.087f,.08f,.069f));
+            clearPlate=Plaque(car,13,V(17.58f,1.76f,11.064f),.715f,180);
             indicator=new Material(m.Bulb){color=Color.black};
             Box(car,"Interlock",V(17.58f,1.298f,11.055f),V(.41f,.045f,.071f),indicator);
             Hot(car,Target.Floor,V(17.58f,1.487f,11),V(.821f,.715f,.214f));
@@ -143,21 +150,29 @@ namespace Holloway
             Ink(snap,-3,V(0,-.182f,0),.364f,.364f,-90);
             Hot(car,Target.Photo,V(19.24f,1.39f,9.64f),V(.19f,.63f,.59f));
             StationLight.Cabin(car);
-            LightBake.Finish(car,true,leaves[0],leaves[1],slot,dock,snap,bottom,top,landingKey);
+            LightBake.Finish(car,true,leaves[0],leaves[1],slot,dock,snap,bottom,top,landingKey,levelZero,warning,clearPlate);
             hall=Node(level.parent,"Arrivals   /   -1",Vector3.zero);
             BuildHall(); BuildWing(bank); hall.position=V(0,Deck,0);
+            BuildZero(); BuildShift();
             sound=new PassageAudio(bank,car,log,hall,snap);
-            p.Emit+=fx=>{ if (!WingAudio(fx)) sound.Play(fx,p.Step); };
+            p.Emit+=fx=>{ if (!ShiftAudio(fx) && !ZeroAudio(fx) && !WingAudio(fx)) sound.Play(fx,p.Step); };
             Apply();
         }
         public string Prompt(Target k)
         {
+            if (p.InShift)
+            {
+                string specific=ShiftPrompt(k);if (specific.Length>0) return specific;
+            }
+            if (k==Target.Door && p.Step==Beat.Threshold) return "Сдвинуть дверь вместе с Сато";
+            if ((int)k>=(int)Target.Pane) return ZeroPrompt(k);
+            if (k==Target.Door && p.Step==Beat.Home) return "Прислушаться у щели";
             if ((int)k>=(int)Target.Coats) return WingPrompt(k);
             switch (k)
             {
                 case Target.Lamp:return "Снять лампу осмотра";
                 case Target.Second:return "Вытянуть второй пропуск";
-                case Target.Floor:return !p.Compared ? "Сначала проверь «Выход»" : !torch.Owned ? "Нужна лампа у поручня" : walker.Body.position.x<17.12f ? "Отойди от створок" : p.Step==Beat.Pair ? "Сато на связи" : "-1   /   Зал встречи";
+                case Target.Floor:return p.Step==Beat.Cleared ? "0   /   Верхний пост" : !p.Compared ? "Сначала проверь «Выход»" : !torch.Owned ? "Нужна лампа у поручня" : walker.Body.position.x<17.12f ? "Отойди от створок" : p.Step==Beat.Pair ? "Сато на связи" : "-1   /   Зал встречи";
                 case Target.Photo:return "Взять фотографию мальчика";
                 case Target.Album:return p.Mounted ? "Рассмотреть лестницу" : p.HasPhoto ? "Вернуть снимок под уголки" : "Пустые уголки";
                 case Target.Names:return p.Step==Beat.Names ? (p.Age<4.5f ? "Выслушать Сато" : "Сдвинуть «Куросава» вправо") : "Сверить фамилии";
@@ -172,6 +187,8 @@ namespace Holloway
         public void Use(Target k)
         {
             if (!targets[k].gameObject.activeInHierarchy || chapter.Reading || p.Inspecting) return;
+            if (p.InShift && UseShift(k)) return;
+            if ((int)k>=(int)Target.Pane) { UseZero(k); return; }
             if ((int)k>=(int)Target.Coats) { UseWing(k); return; }
             if (k==Target.Lamp && !torch.Owned)
             {
@@ -207,18 +224,21 @@ namespace Holloway
         {
             Beat s=p.Step; float t=p.Age;
             bool upstairs=p.AtHall || s==Beat.Landing || s==Beat.Rise && t>9;
-            Show(lower,!upstairs); Show(hall,upstairs);
-            float y=p.AtHall || s==Beat.Landing ? Deck : s==Beat.Rise ? Travel(t) :
+            bool high=p.OnZero;
+            Show(lower,!upstairs); Show(hall,upstairs && !high); Show(pier,high);
+            float y=s==Beat.Hoist ? Deck+Travel(t) : s==Beat.Lowering ? 2*Deck-Travel(t) :
+                high ? 2*Deck : p.AtHall || s==Beat.Landing ? Deck : s==Beat.Rise ? Travel(t) :
                 s==Beat.Align ? -.078f*(1-Mathf.SmoothStep(0,1,(t-1.1f)/.47f)) : 0;
             // Carry both frames before SyncTransforms + Move; never add a floor on restore.
             float delta=y-car.localPosition.y;
             if (delta!=0)
             {
                 car.localPosition=V(0,y,0);
-                if (s==Beat.Rise || s==Beat.Landing) walker.Body.position+=Vector3.up*delta;
+                if (p.RunningLift || s==Beat.Landing || s==Beat.OpenZero || s==Beat.OpenHall) walker.Body.position+=Vector3.up*delta;
             }
-            float opening=s==Beat.Closing ? 1-Mathf.SmoothStep(0,1,t/2.1f) :
-                s==Beat.Opening || s==Beat.Landing ? Mathf.SmoothStep(0,1,t/2.1f) :
+            float opening=s==Beat.Closing || s==Beat.SealUp || s==Beat.SealDown ? 1-Mathf.SmoothStep(0,1,t/2.1f) :
+                p.RunningLift ? 0 :
+                s==Beat.Opening || s==Beat.Landing || s==Beat.OpenZero || s==Beat.OpenHall ? Mathf.SmoothStep(0,1,t/2.1f) :
                 p.AtHall || s==Beat.Board || s==Beat.Compare || s==Beat.Pair || s==Beat.Ready ? 1 : 0;
             barrier.enabled=opening<1 || p.Locked;
             for(int i=0;i<2;i++)
@@ -227,20 +247,29 @@ namespace Holloway
                 if (leaves[i].localPosition.z!=z) leaves[i].localPosition=V(0,0,z);
             }
             Show(landingKey,!upstairs && s!=Beat.Rise);
-            Show(zero,(int)s<(int)Beat.Fetch); Show(bottom,!upstairs); Show(top,upstairs);
+            Show(zero,(int)s<(int)Beat.Fetch); Show(bottom,!upstairs); Show(top,upstairs && !high); Show(levelZero,high);
+            Show(warning,!From(Beat.Fallen)); Show(clearPlate,From(Beat.Fallen));
+            bool requestZero=s==Beat.Cleared || s==Beat.SealUp || s==Beat.Hoist;
+            if (requestZero!=zeroLabel)
+            {
+                zeroLabel=requestZero;
+                var uv=new Vector2(0,zeroLabel?64f/1024:0);
+                floorLegend.SetTextureOffset("_BaseMap",uv); floorLegend.SetTextureOffset("_EmissionMap",uv);
+            }
             Show(tail,s==Beat.Thread); Show(slot,!p.Compared && s!=Beat.Compare);
             Show(dock,!torch.Owned);
             Show(targets[Target.Lamp].transform,!torch.Owned && opening==1);
             Show(targets[Target.Second].transform,s==Beat.Board);
-            Show(targets[Target.Floor].transform,!p.Locked && !p.AtHall && opening==1);
+            Show(targets[Target.Floor].transform,!p.Locked && (!p.AtHall || s==Beat.Cleared || s==Beat.GoBack) && opening==1);
             Show(snap,!p.HasPhoto && !p.Mounted && (p.Offered || s==Beat.Rise && t>=4.4f));
             float feed=s==Beat.Rise ? Mathf.SmoothStep(0,1,(t-4.4f)/2.9f) : 1;
             snap.localScale=V(1,Mathf.Max(.005f,feed),1);
             snap.localRotation=Quaternion.Euler(0,0,-3-4*Mathf.Sin(Time.time*2.8f));
-            Show(targets[Target.Photo].transform,p.CanInspectPhoto);
+            Show(targets[Target.Photo].transform,p.CanInspectPhoto && (!p.InGlass || !p.Locked));
             button.Emit(s==Beat.Answer ? Color.white*2.1f : p.Active ? Color.black : new Color(.33f,.19f,.035f));
-            indicator.Emit(s==Beat.Ready ? new Color(2.4f,1.71f,.68f) : new Color(.27f,.09f,.02f));
-            if (upstairs) AnimateHall();
+            indicator.Emit(s==Beat.Ready || s==Beat.Cleared || s==Beat.GoBack ? new Color(2.4f,1.71f,.68f) : new Color(.27f,.09f,.02f));
+            if (upstairs && !high) AnimateHall();
+            if (p.InGlass && !p.InShift) ApplyZero();
             sound.Mix(s,t);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             CheckLanding();

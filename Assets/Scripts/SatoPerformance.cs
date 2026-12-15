@@ -18,7 +18,8 @@ namespace Holloway
         bool speaking;
         static readonly int Talking=Animator.StringToHash("IsTalking"), Variant=Animator.StringToHash("TalkVariant"),
             Around=Animator.StringToHash("LookAround");
-        // Left hand never releases the lever, even through a gesture or a turn.
+        bool released;
+        // During I–IV the lever owns this wrist. In V the keeper is free to assist.
         sealed class Arm
         {
             readonly Transform shoulder,elbow,wrist;
@@ -60,6 +61,7 @@ namespace Holloway
             if (!isActiveAndEnabled) return;
             actor.speed=blocked?0:1;
             if (blocked || dt<=0) return;
+            released=story.InShift;
             clock+=dt;
             string line=story.SatoSpeaking ? story.Text : null;
             if (previous!=line)
@@ -100,7 +102,8 @@ namespace Holloway
         {
             // Absolute constraints keep the contact stable even while a page is blocking time.
             hips.localPosition=new Vector3(.009f*Mathf.Sin(clock*1.31f),.942f+.003f*Mathf.Sin(clock*2.62f),0);
-            left.Pose(transform,new Vector3(-.30f,1.356f,.333f),Quaternion.identity);
+            if (released) left.Pose(transform,new Vector3(-.264f,1.016f,.14f),Quaternion.Euler(0,72,0));
+            else left.Pose(transform,new Vector3(-.30f,1.356f,.333f),Quaternion.identity);
             float lift=Mathf.Abs(gesture);
             right.Pose(transform,new Vector3(.187f-.086f*gesture,1.10f+.227f*lift,.317f+.06f*gesture),
                 Quaternion.Euler(0,-100+24*gesture,11*gesture));
