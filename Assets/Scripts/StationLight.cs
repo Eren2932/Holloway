@@ -21,8 +21,8 @@ namespace Holloway
             Pearl = new Color(1,.79f,.56f);
         static float nextPick;
         static Vector3 last;
-        static Light alarm;
-        public static void Reset() { pools.Clear(); alarm=null; nextPick=0; }
+        static Light alarm,face,rim;
+        public static void Reset() { pools.Clear(); alarm=face=rim=null; nextPick=0; }
         public static void Release() { Reset(); Waterlines.Release(); }
         public static Light Point(Transform anchor,Vector3 local,Color tint,float power,float range)
         {
@@ -58,7 +58,8 @@ namespace Holloway
             Point(t,new Vector3(11.42f,2.73f,7.39f),Pearl,2.12f,5);
             Point(t,new Vector3(14.3f,2.66f,7.39f),Ice,1.1f,4.7f);
             Point(t,new Vector3(10.44f,2.32f,15.27f),Pearl,.89f,3.4f);
-            Point(t,new Vector3(12.52f,1.76f,5.96f),Ice,.49f,3.1f);
+            face=Point(t,new Vector3(12.057f,1.902f,5.138f),new Color(1,.925f,.712f),.36f,1.63f);
+            rim=Point(t,new Vector3(11.4f,1.819f,4.36f),new Color(.49f,.779f,1),.19f,1.29f);
             Point(t,new Vector3(5.69f,2.18f,15.18f),Red,.59f,3.12f);
         }
         public static void Intake(Transform t)
@@ -116,6 +117,9 @@ namespace Holloway
                 // Rank clear lines above adjacent sealed rooms. A railing or a door moving
                 // through the ray must not abruptly turn a nearby lamp off.
                 float access=Physics.Linecast(eye,at,1,QueryTriggerInteraction.Ignore) ? .29f : 1;
+                // When at the glass reserve two of the three point slots, never the fourth (torch).
+                if ((light==face || light==rim) && eye.z>5.22f && (eye-face.transform.position).sqrMagnitude<10)
+                    access=12;
                 pool.score=access*(keep?1.21f:1)*Mathf.Sqrt(pool.strength)/(1+d2);
             }
             for (int i=0;i<Limit;i++)

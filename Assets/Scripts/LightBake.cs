@@ -17,7 +17,7 @@ namespace Holloway
         {
             // Rigid groups are keyed by material and spatial cell. Door colliders, levers and
             // torch remain independent; all transforms are final before sampling.
-            var groups = new Dictionary<(Transform parent, Material mat, Vector2Int cell),List<CombineInstance>>();
+            var groups = new Dictionary<(Transform parent, Material mat, Vector2Int cell, bool cast),List<CombineInstance>>();
             foreach (MeshFilter part in site.GetComponentsInChildren<MeshFilter>())
             {
                 // Plate, Ink and Markings rewrite UVs after Parts.Box. Generate the final tangent frame here.
@@ -37,6 +37,9 @@ namespace Holloway
                 var anchor = owner ? part.transform.parent : site;
                 foreach (var pivot in moving)
                     if (part.transform.IsChildOf(pivot)) { anchor=pivot; break; }
+                // A moving cap can be nested in another moving assembly (e.g. the held pendant).
+                var keycap=part.GetComponentInParent<PushKey>(true);
+                if (keycap) anchor=keycap.transform;
                 Vector2Int cell=Vector2Int.zero;
                 if (anchor==site)
                 {
@@ -44,7 +47,8 @@ namespace Holloway
                     float width=station ? 6.4f : 6;
                     cell=new Vector2Int(Mathf.FloorToInt((local.x+2)/width),Mathf.FloorToInt((local.z+1)/width));
                 }
-                var key = (anchor,mat,cell);
+                bool cast=renderer.shadowCastingMode!=UnityEngine.Rendering.ShadowCastingMode.Off;
+                var key = (anchor,mat,cell,cast);
                 if (!groups.TryGetValue(key,out var list))
                 {
                     list = new List<CombineInstance>();
@@ -68,7 +72,8 @@ namespace Holloway
                 batch.AddComponent<MeshFilter>().sharedMesh = combined;
                 var renderer = batch.AddComponent<MeshRenderer>();
                 renderer.sharedMaterial = group.Key.mat;
-                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                renderer.shadowCastingMode = group.Key.cast ? UnityEngine.Rendering.ShadowCastingMode.On :
+                    UnityEngine.Rendering.ShadowCastingMode.Off;
                 renderer.receiveShadows = true;
                 renderer.lightProbeUsage=UnityEngine.Rendering.LightProbeUsage.Off;
                 renderer.reflectionProbeUsage=UnityEngine.Rendering.ReflectionProbeUsage.Off;

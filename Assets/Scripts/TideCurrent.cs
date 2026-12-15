@@ -109,6 +109,12 @@ namespace Holloway
                 p.Hint(action);
             }
             wheel=Mathf.MoveTowards(wheel,detent,dt*2.05f);
+            int step=Mathf.FloorToInt(wheel);
+            float turns=step+Mathf.SmoothStep(0,1,wheel-step);
+            wheelHandle.localRotation=Quaternion.Euler(0,0,-60*turns);
+            float secured=From(Beat.Permission)?1:0;
+            lockTravel=dt==0?secured:Mathf.MoveTowards(lockTravel,secured,dt*4);
+            lockFinger.localRotation=Quaternion.Euler(0,0,55*(1-Mathf.SmoothStep(0,1,lockTravel)));
             spout.localRotation=Quaternion.Euler(0,(3-wheel)*6,0);
             Show(routeStrip,From(Beat.Permission));
             Show(drips,s==Beat.Permission && p.Age<2.45f);

@@ -75,7 +75,11 @@ namespace Holloway
                 storyHud.Resume(rig);
                 StartCoroutine(FrameProbe.Check(rig.View,frame,Pause));
             }
-            else if (overlay.Rehearsal) ResumeLanding(overlay.RehearsalBits);
+            else if (overlay.Rehearsal)
+            {
+                ResumeLanding(overlay.RehearsalBits);
+                if (chapter.Next.Step==Beat.Hall) StartCoroutine(SatoProbe.Check(world,chapter.Next,rig.View));
+            }
 #endif
         }
 
@@ -130,6 +134,9 @@ namespace Holloway
             storyHud.Resume(rig);
             var next=chapter.Next;
             bool atDesk=next.AtHall && next.Step!=Beat.Hall;
+#if UNITY_EDITOR
+            if (overlay.Rehearsal && next.Step==Beat.Hall) atDesk=true;
+#endif
             player.Capsule.enabled=false;
             player.Body.position=next.AtHall ? (atDesk ? new Vector3(11.76f,PassageWorld.Deck+.025f,6.51f) :
                 new Vector3(14.77f,PassageWorld.Deck+.025f,10)) : new Vector3(15.23f,.025f,9.91f);
@@ -275,6 +282,7 @@ namespace Holloway
             if (changed) Physics.SyncTransforms();
             var feet = player.Body.position;
             torch.Tick(dt,feet,!input.Interact && !world.Carrying && input.ToggleLight && !input.Pocket);
+            if (world.Upper && !torch.Stowed) world.ClearReturnedSwitch();
             if (!world.Upper) air.Tick(dt);
             chapter.Tick(dt,floor.Entrance.Depth(feet),floor.Airlock.Depth(feet),torch.Owned);
             if (!ready && chapter.Ready)
@@ -307,7 +315,9 @@ namespace Holloway
             if (paused || input==null) return;
             StationLight.Update(rig.Eye.position,Time.deltaTime);
             float dt=Mathf.Min(Time.deltaTime,.05f);
-            speech.Sync(chapter,storyHud,overlay.Choosing || overlay.Modal || chapter.Reading,dt);
+            bool blocked=overlay.Choosing || overlay.Modal || chapter.Reading;
+            speech.Sync(chapter,storyHud,blocked,dt);
+            world.SyncKeeper(speech,blocked,dt);
             air.MixVoice(speech.Talking,dt);
         }
 

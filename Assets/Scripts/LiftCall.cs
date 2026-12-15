@@ -9,6 +9,7 @@ namespace Holloway
         AudioSource button;
         AudioClip click;
         float next;
+        internal PushKey Key;
         public override string Prompt => state.Complete ? (state.Next.Locked ? "Рейс на -1" : "Управление у регистратора") : "Лифт недоступен · журнал слева";
 
         public static void Bind(Transform lift, Chapter chapter, SoundBank bank)
@@ -23,6 +24,7 @@ namespace Holloway
         {
             if (Time.time<next) return;
             next = Time.time+.5f;
+            if (Key && Key.gameObject.activeInHierarchy) Key.Tap();
             button.PlayOneShot(click,.57f);
             state.Tell(state.Complete ? state.Next.Goal(false) : "Кабины нет. Слева ещё работает журнал.");
         }

@@ -44,6 +44,8 @@ namespace Holloway
                 Box(pivot,"Backplate",new Vector3(1.055f,.996f,side*.046f),new Vector3(.103f,.25f,.022f),m.Trim);
                 Tube(pivot,"Spindle",new Vector3(1.055f,1.05f,side*.085f),.024f,.09f,new Vector3(90,0,0),m.Rust);
                 Tube(d.lever,"Lever",new Vector3(-.076f,0,side*.13f),.019f,.192f,new Vector3(0,0,90),m.Ochre);
+                Tube(d.lever,"Grip ferrule",new Vector3(-.151f,0,side*.13f),.022f,.018f,new Vector3(0,0,90),m.Rust);
+                Tube(pivot,"Rose",new Vector3(1.055f,1.05f,side*.063f),.047f,.013f,new Vector3(90,0,0),m.Rust);
                 Tube(pivot,"Lock",new Vector3(1.055f,.94f,side*.061f),.026f,.012f,new Vector3(90,0,0),m.Ochre);
                 Box(pivot,"Slot",new Vector3(1.055f,.94f,side*.07f),new Vector3(.006f,.026f,.007f),m.Trim);
                 if (terminal)

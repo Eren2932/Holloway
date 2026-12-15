@@ -21,6 +21,8 @@ namespace Holloway.Editor
 
         [MenuItem("Holloway/Play from lift (no saves)")]
         static void Lift() { Jump(2); }
+        [MenuItem("Holloway/Play at Sato (no saves)")]
+        static void Keeper() { Jump(3); }
         [MenuItem("Holloway/Play after Mika (no saves)")]
         static void Coats() { Jump(8); }
         [MenuItem("Holloway/Play at gallery (no saves)")]
@@ -42,9 +44,41 @@ namespace Holloway.Editor
             for (int i=0;i<Mathf.CeilToInt(65/dt) && p.Step!=target;i++) p.Tick(dt,true);
             Check(p.Step==target,"expected "+target+", got "+p.Step);
         }
+        static void CheckSpeech(Passage p)
+        {
+            var jaw=new SatoSpeech();
+            jaw.Prepare(p.Text);
+            Check(jaw.Sample(p.SatoPhase())==0 && jaw.Sample(1)==0,"speech boundaries");
+            float quiet=0;
+            bool open=false,pause=false,restart=false;
+            for (int i=0;i<220 && p.SatoSpeaking;i++)
+            {
+                p.Tick(.025f,true);
+                float phase=p.SatoPhase(),weight=jaw.Sample(phase);
+                Check(weight>=0 && weight<=100,"invalid speech shape");
+                if (weight>30)
+                {
+                    open=true;
+                    if (pause) restart=true;
+                    p.Tick(0,true);
+                    Check(p.SatoPhase()==phase && jaw.Sample(phase)==weight,"speech advanced on pause");
+                }
+                quiet=open && weight<1 ? quiet+.025f : 0;
+                if (quiet>=.15f) pause=true;
+            }
+            Check(restart,"expected two sentences separated by silence");
+            jaw.Prepare("Мбп");
+            Check(jaw.Sample(.4f)==0,"bilabial closure");
+        }
         [MenuItem("Holloway/Check passage logic")]
         public static void Verify()
         {
+            var rehearsal=new Chapter();
+            rehearsal.Resume(3|48);
+            Check(rehearsal.Next.Step==Beat.Hall && !rehearsal.Next.SatoSpeaking,"kiosk rehearsal landing");
+            rehearsal.Next.Tick(.02f,true);
+            Check(rehearsal.Next.Step==Beat.Names && rehearsal.Next.SatoSpeaking,"kiosk rehearsal cue");
+            CheckSpeech(rehearsal.Next);
             RenderGuard.Print("PassagePrint",1024,1024);
             RenderGuard.Print("TidePrint",1024,1024);
             RenderGuard.Print("TideSigns",512,512);
@@ -96,14 +130,21 @@ namespace Holloway.Editor
                 if ((k&16)!=0) { int bits=p.Snapshot(true,false); p=new Passage();p.Restore(bits); }
                 if (!p.HasPhoto) Check(p.Act(Target.Photo,true,18),"late photo");
                 Check(p.Act(Target.Album,true,10) && !p.Act(Target.Album,true,10),"mount once");
-                Until(p,Beat.Names,dt);Check(!p.Act(Target.Radio,true,13),"early radio");
+                Until(p,Beat.Names,dt);Check(p.SatoSpeaking,"Sato at glass");Check(!p.Act(Target.Radio,true,13),"early radio");
                 Check(!p.Act(Target.Names,true,10),"do not cut off Sato");
                 while(p.Age<4.6f) p.Tick(dt,true);
-                Check(p.Act(Target.Names,true,10),"name");Until(p,Beat.Spool,dt);
+                Check(p.Act(Target.Names,true,10),"name");Check(!p.SatoSpeaking && p.SatoPhase()==0,"Ren is not Sato");
+                while(p.Age<5.8f) p.Tick(dt,true);
+                Check(p.SatoSpeaking,"Sato reply");Until(p,Beat.Spool,dt);
+                Check(!p.SatoSpeaking,"Sato at rest");
                 Check(p.Act(Target.Spool,true,12),"tape");p.FinishInspection(false);
-                Check(p.Act(Target.Spool,true,12),"retry tape");p.FinishInspection(true);Until(p,Beat.Radio,dt);
+                Check(p.Act(Target.Spool,true,12),"retry tape");p.FinishInspection(true);
+                while(p.Age<3.2f) p.Tick(dt,true);
+                string caption=p.Text;Check(p.SatoSpeaking,"first phrase");
+                while(p.Age<8.8f) p.Tick(dt,true);
+                Check(p.SatoSpeaking && caption!=p.Text && p.SatoPhase()>0 && p.SatoPhase()<.1f,"adjacent phrases");Until(p,Beat.Radio,dt);
                 Check(p.Act(Target.Radio,true,13) && !p.Act(Target.Radio,true,13),"PTT bounce");
-                Until(p,Beat.Listen,dt);Check(p.Act(Target.Radio,true,13),"listen");Until(p,Beat.Wardrobe,dt);
+                Until(p,Beat.Listen,dt);Check(p.Act(Target.Radio,true,13),"listen");Check(!p.SatoSpeaking,"Mika on radio");Until(p,Beat.Wardrobe,dt);
                 foreach (var step in new[]{Beat.Wardrobe,Beat.Cabinet,Beat.Return,Beat.Sleeve,Beat.Gallery,Beat.Cross,Beat.Middle,Beat.Below})
                 {
                     Until(p,step,dt);

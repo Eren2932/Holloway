@@ -12,15 +12,15 @@ namespace Holloway
             var extra = m.Print(SurfaceLibrary.Image("Print/Stations"));
             paint.Emit(new Color(.048f,.046f,.034f));
             extra.Emit(new Color(.048f,.046f,.034f));
-            Plate(site,extra,2,new Vector3(11.879f,2.728f,10),-90);
-            Plate(site,extra,3,new Vector3(2.76f,1.48f,-6.875f),0);
-            Plate(site,extra,0,new Vector3(1.234f,1.65f,5.37f),-90);
-            Plate(site,extra,0,new Vector3(5.85f,1.65f,8.77f),0);
-            Plate(site,extra,1,new Vector3(8.885f,1.68f,5.27f),-90);
-            Plate(site,paint,0,new Vector3(0,2.56f,-.107f),180);
-            Plate(site,paint,1,new Vector3(-1.235f,1.64f,3.62f),90);
-            Plate(site,paint,2,new Vector3(0,1.61f,11.235f),180);
-            Plate(site,paint,3,new Vector3(16.215f,2.69f,10),-90);
+            Plate(site,m,extra,2,new Vector3(11.879f,2.728f,10),-90);
+            Plate(site,m,extra,3,new Vector3(2.76f,1.48f,-6.875f),0);
+            Plate(site,m,extra,0,new Vector3(1.234f,1.65f,5.37f),-90);
+            Plate(site,m,extra,0,new Vector3(5.85f,1.65f,8.77f),0);
+            Plate(site,m,extra,1,new Vector3(8.885f,1.68f,5.27f),-90);
+            Plate(site,m,paint,0,new Vector3(0,2.56f,-.107f),180);
+            Plate(site,m,paint,1,new Vector3(-1.235f,1.64f,3.62f),90);
+            Plate(site,m,paint,2,new Vector3(0,1.61f,11.235f),180);
+            Plate(site,m,paint,3,new Vector3(16.215f,2.69f,10),-90);
             // Narrow, interrupted painted guide, never a physics step.
             Box(site,"Route",new Vector3(.934f,.0015f,4.75f),new Vector3(.052f,.003f,7.84f),m.Ochre);
             Box(site,"Turn",new Vector3(1.1f,.0015f,8.931f),new Vector3(.052f,.003f,.63f),m.Ochre).localRotation=Quaternion.Euler(0,38,0);
@@ -29,7 +29,7 @@ namespace Holloway
                 Box(site,"Threshold stripe",new Vector3(13.02f+i*.155f,.002f,10),new Vector3(.072f,.004f,1.65f),m.Ochre);
         }
 
-        static void Plate(Transform site, Material paint, int row, Vector3 point, float yaw)
+        static void Plate(Transform site, SurfaceLibrary m, Material paint, int row, Vector3 point, float yaw)
         {
             var plaque = Box(site,"Enamel",point,new Vector3(1.14f,.285f,.021f),paint);
             plaque.localRotation = Quaternion.Euler(0,yaw,0);
@@ -39,6 +39,7 @@ namespace Holloway
             for (int i=0;i<uv.Length;i++)
                 uv[i] = new Vector2(.5f-vertices[i].x*.858f,(3.5f-row+vertices[i].y*3.36f)*.25f);
             mesh.uv = uv;
+            Hardware.Frame(plaque,1.14f,.285f,m);
         }
     }
 }

@@ -69,7 +69,8 @@ namespace Holloway.Editor
             var overlay=Get<Shader>(Root+"HollowayDiffuse.shader");
             Need(overlay.name=="Holloway/Runoff Multiply" && !ShaderUtil.ShaderHasError(overlay),"Stain shader");
             Get<Texture2D>(Root+"Surfaces/Runoff.png");
-            foreach (var name in SurfaceLibrary.Maps)
+            var finishes=new System.Collections.Generic.List<string>(SurfaceLibrary.Maps) { "Kiosk", "Sato" };
+            foreach (var name in finishes)
             {
                 var mat=Get<Material>(Root+"Finishes/"+name+".mat");
                 Need(mat.shader && mat.shader.name=="Universal Render Pipeline/Lit" && !ShaderUtil.ShaderHasError(mat.shader),name+" shader");
@@ -87,6 +88,7 @@ namespace Holloway.Editor
                 bool normal=path.EndsWith("_N.jpg",StringComparison.Ordinal);
                 bool mask=path.EndsWith("_MS.png",StringComparison.Ordinal);
                 bool hud=path.Contains("/HUD/");
+                bool detail=path.EndsWith("/Sato.png",StringComparison.Ordinal) || path.EndsWith("/Kiosk.png",StringComparison.Ordinal);
                 bool linear=mask || normal || path.EndsWith("/Runoff.png",StringComparison.Ordinal);
                 Need(!imp.isReadable && imp.sRGBTexture!=linear && (hud || (imp.mipmapEnabled && tex.mipmapCount>1)),path+" import flags");
                 Need((imp.textureType==TextureImporterType.NormalMap)==normal,path+" normal flag");
@@ -94,7 +96,7 @@ namespace Holloway.Editor
                 foreach (string platform in new[]{"Android","iPhone"})
                 {
                     var p=imp.GetPlatformTextureSettings(platform);
-                    var format=hud || path.Contains("/Print/") ? TextureImporterFormat.ASTC_4x4 :
+                    var format=hud || detail || path.Contains("/Print/") ? TextureImporterFormat.ASTC_4x4 :
                         normal ? TextureImporterFormat.ASTC_5x5 : TextureImporterFormat.ASTC_6x6;
                     Need(p.overridden && p.format==format && p.maxTextureSize<=1024 && p.maxTextureSize<=imp.maxTextureSize,
                         platform+" ASTC: "+path);

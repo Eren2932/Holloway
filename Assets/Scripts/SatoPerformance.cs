@@ -1,0 +1,109 @@
+using UnityEngine;
+
+namespace Holloway
+{
+    // One animation authority. No animation events, dialogue timers or state writes.
+    public sealed class SatoPerformance : MonoBehaviour
+    {
+        [HideInInspector] public float gesture;
+        Animator actor;
+        SkinnedMeshRenderer skin;
+        Transform hips,head;
+        Arm left,right;
+        readonly SatoSpeech lips=new SatoSpeech();
+        float clock,gaze,around,quiet;
+        Vector3 direction=Vector3.forward;
+        int variant=-1;
+        string previous;
+        bool speaking;
+        static readonly int Talking=Animator.StringToHash("IsTalking"), Variant=Animator.StringToHash("TalkVariant"),
+            Around=Animator.StringToHash("LookAround");
+        // Left hand never releases the lever, even through a gesture or a turn.
+        sealed class Arm
+        {
+            readonly Transform shoulder,elbow,wrist;
+            readonly float a,b;
+            readonly Vector3 bend;
+            public Arm(Transform[] bones,bool left)
+            {
+                string side=left ? "Left" : "Right";
+                shoulder=System.Array.Find(bones,t=>t.name==side+"UpperArm");
+                elbow=System.Array.Find(bones,t=>t.name==side+"LowerArm");
+                wrist=System.Array.Find(bones,t=>t.name==side+"Hand");
+                a=elbow.localPosition.magnitude;b=wrist.localPosition.magnitude;
+                bend=new Vector3(left?-.45f:.45f,-1,-.55f);
+            }
+            public void Pose(Transform root,Vector3 local,Quaternion palm)
+            {
+                Vector3 aim=root.TransformPoint(local)-shoulder.position;
+                float d=Mathf.Clamp(aim.magnitude,Mathf.Abs(a-b)+.001f,a+b-.001f);
+                var axis=aim.normalized;
+                var normal=Vector3.ProjectOnPlane(root.TransformDirection(bend),axis).normalized;
+                float h=(a*a-b*b+d*d)/(2*d);
+                Vector3 hinge=axis*h+normal*Mathf.Sqrt(Mathf.Max(0,a*a-h*h));
+                shoulder.rotation=Quaternion.FromToRotation(root.TransformDirection(elbow.localPosition),hinge)*root.rotation;
+                elbow.rotation=Quaternion.FromToRotation(root.TransformDirection(wrist.localPosition),axis*d-hinge)*root.rotation;
+                wrist.rotation=root.rotation*palm;
+            }
+        }
+        void Awake()
+        {
+            actor=GetComponent<Animator>();skin=GetComponent<SkinnedMeshRenderer>();
+            // Resolve once from the bind skeleton, before the first animator evaluation.
+            var bones=skin.bones;
+            hips=skin.rootBone;head=System.Array.Find(bones,t=>t.name=="Head");
+            left=new Arm(bones,true);right=new Arm(bones,false);
+        }
+        void OnEnable() { previous=null; speaking=false; }
+        public void Sync(Passage story,Transform eye,VoiceTrack voice,bool blocked,float dt)
+        {
+            if (!isActiveAndEnabled) return;
+            actor.speed=blocked?0:1;
+            if (blocked || dt<=0) return;
+            clock+=dt;
+            string line=story.SatoSpeaking ? story.Text : null;
+            if (previous!=line)
+            {
+                previous=line;
+                if (line!=null)
+                {
+                    lips.Prepare(line);
+                    int pick=Random.Range(0,2);variant=pick==variant ? 1-pick : pick;
+                    actor.SetInteger(Variant,variant);
+                }
+            }
+            bool talk=line!=null && voice.DialogueActive;
+            if (speaking!=talk) { speaking=talk;actor.SetBool(Talking,talk); }
+            var local=transform.InverseTransformDirection(eye.position-head.position);
+            bool close=local.z>.25f && local.sqrMagnitude<12.25f && Mathf.Abs(local.x)<2.8f;
+            float yaw=Mathf.Clamp(Mathf.Atan2(local.x,Mathf.Max(.1f,local.z))*Mathf.Rad2Deg,-30,30);
+            float pitch=Mathf.Clamp(-Mathf.Atan2(local.y-.08f,new Vector2(local.x,local.z).magnitude)*Mathf.Rad2Deg,-12,14);
+            if (close) direction=Vector3.Slerp(direction,Quaternion.Euler(pitch,yaw,0)*Vector3.forward,1-Mathf.Exp(-6*dt));
+            gaze=Mathf.MoveTowards(gaze,close?.82f:0,dt*2.3f);
+            quiet=talk || close ? 0 : quiet+dt;
+            around=talk || close ? 0 : Mathf.Max(0,around-dt);
+            if (quiet>7.8f) { around=5.4f;quiet=0; }
+            actor.SetBool(Around,around>0);
+            // Punctuation closes the lips without restarting the gesture. Ease out on an early cut.
+            float mouth=talk ? lips.Sample(voice.SatoPhase(story)) : Mathf.MoveTowards(skin.GetBlendShapeWeight(1),0,dt*1100);
+            skin.SetBlendShapeWeight(1,mouth);
+            float blink=Mathf.Abs(Mathf.Repeat(clock,4.17f)-2.84f);
+            skin.SetBlendShapeWeight(0,100*(1-Mathf.SmoothStep(0,1,blink/.105f)));
+        }
+        void OnAnimatorIK(int layer)
+        {
+            if (!head) return;
+            actor.SetLookAtWeight(gaze,.12f,.68f,0,.64f);
+            actor.SetLookAtPosition(head.position+transform.TransformDirection(direction)*2);
+        }
+        void LateUpdate()
+        {
+            // Absolute constraints keep the contact stable even while a page is blocking time.
+            hips.localPosition=new Vector3(.009f*Mathf.Sin(clock*1.31f),.942f+.003f*Mathf.Sin(clock*2.62f),0);
+            left.Pose(transform,new Vector3(-.30f,1.356f,.333f),Quaternion.identity);
+            float lift=Mathf.Abs(gesture);
+            right.Pose(transform,new Vector3(.187f-.086f*gesture,1.10f+.227f*lift,.317f+.06f*gesture),
+                Quaternion.Euler(0,-100+24*gesture,11*gesture));
+        }
+    }
+}

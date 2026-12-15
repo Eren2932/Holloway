@@ -14,6 +14,8 @@ namespace Holloway
         readonly Transform lower, car, hall, door, slot, tail, dock, snap, zero, bottom, top;
         readonly SurfaceLibrary m;
         readonly Material print, red, button, indicator;
+        readonly PushKey floorKey,readerKey;
+        readonly Transform landingKey;
         readonly Transform[] leaves=new Transform[2];
         readonly Dictionary<Target,StationTarget> targets=new Dictionary<Target,StationTarget>();
         readonly BoxCollider barrier;
@@ -54,6 +56,7 @@ namespace Holloway
             var v=mesh.vertices; var uv=new Vector2[v.Length];
             for (int i=0;i<v.Length;i++) uv[i]=new Vector2((x+sw*.5f-v[i].x/w*(sw-3))/1024f,1-(y+sh*.5f-v[i].y/h*(sh-3))/1024f);
             mesh.uv=uv;
+            if (id>=0 && id!=4 && id!=23) Hardware.Frame(t,w,h,m);
             return t;
         }
         public PassageWorld(Transform level,FloorPlan floor,SurfaceLibrary mats,SoundBank bank,Chapter state,PlayerController player,FlashlightController light)
@@ -65,7 +68,7 @@ namespace Holloway
             red=new Material(m.Ochre){color=new Color(.9f,.05f,.02f)};
             red.Emit(new Color(.48f,.016f,.009f));
             var log=floor.Items[(int)Item.Dispatch].transform;
-            button=log.Find("Play").GetComponent<MeshRenderer>().sharedMaterial;
+            button=floor.Items[(int)Item.Dispatch].PlaybackKey.GetComponent<MeshRenderer>().sharedMaterial;
             var fixedParts=Node(level.parent,"Landing -2",Vector3.zero);
             zero=Ink(fixedParts,0,V(16.18f,2.444f,10),.43f,.141f,-90);
             tail=Node(fixedParts,"Thread in recorder",log.position+V(-.102f,-.267f,0));
@@ -78,6 +81,14 @@ namespace Holloway
             Box(car,"Back",V(19.43f,1.25f,10),V(.14f,2.5f,2.8f),m.Door,true);
             door=Node(car,"Gate",V(16.46f,0,10));
             LiftCall.Bind(door,state,bank);
+            // The interlock still belongs to LiftCall. This panel only requests status.
+            landingKey=Node(door,"Landing indicator",V(-.284f,1.31f,-1.045f),-90);
+            Box(landingKey,"Call station",Vector3.zero,V(.294f,.412f,.06f),m.Trim);
+            var call=door.GetComponent<LiftCall>();
+            call.Key=Hardware.RoundKey(landingKey,V(0,0,.063f),.066f,m,m.Ochre);
+            var sight=landingKey.gameObject.AddComponent<BoxCollider>();sight.isTrigger=true;
+            sight.size=V(.42f,.59f,.226f);sight.center=V(0,0,.016f);
+            LightBake.NoCast(landingKey);
             barrier=door.gameObject.AddComponent<BoxCollider>(); barrier.center=V(0,1.22f,0); barrier.size=V(.14f,2.44f,1.52f);
             for (int i=0;i<2;i++)
             {
@@ -103,21 +114,26 @@ namespace Holloway
             Box(car,"Panel",V(18,1.46f,11.158f),V(1.72f,.91f,.153f),m.Trim,true);
             Ink(car,3,V(18.45f,1.726f,11.067f),.598f,.154f,180);
             Box(car,"Reader",V(18.45f,1.525f,11.053f),V(.48f,.062f,.078f),m.Rust);
+            var pickup=Node(car,"Reader release",V(18.45f,1.532f,11.007f),180);
+            readerKey=Hardware.RectKey(pickup,Vector3.zero,.382f,.047f,m,m.Trim);
             slot=Node(car,"Output card",V(18.45f,1.413f,10.992f));
             Ink(slot,-2,Vector3.zero,.31f,.194f,180);
             Box(slot,"Loose end",V(.106f,-.15f,-.01f),V(.015f,.165f,.02f),red).localRotation=Quaternion.Euler(0,0,-16);
-            Hot(car,Target.Second,V(18.45f,1.442f,10.995f),V(.65f,.69f,.18f));
+            Hot(car,Target.Second,V(18.45f,1.442f,10.995f),V(.68f,.69f,.245f));
             Ink(car,5,V(17.58f,1.76f,11.064f),.715f,.165f,180);
-            Ink(car,4,V(17.58f,1.481f,11.01f),.715f,.178f,180);
-            Box(car,"Switch",V(17.58f,1.48f,11.049f),V(.737f,.205f,.073f),m.Rust);
+            var keywell=Node(car,"Floor selector",V(17.58f,1.481f,11.042f),180);
+            floorKey=Hardware.RectKey(keywell,Vector3.zero,.736f,.196f,m,m.Ochre);
+            var legend=Ink(floorKey.transform,4,V(0,0,.0315f),.715f,.178f);
+            LightBake.NoCast(legend);
             indicator=new Material(m.Bulb){color=Color.black};
             Box(car,"Interlock",V(17.58f,1.298f,11.055f),V(.41f,.045f,.071f),indicator);
-            Hot(car,Target.Floor,V(17.58f,1.487f,11),V(.78f,.715f,.178f));
+            Hot(car,Target.Floor,V(17.58f,1.487f,11),V(.821f,.715f,.214f));
             dock=Node(car,"Lamp clip",V(17.65f,1.22f,8.994f));
             Ink(car,6,V(17.65f,1.6f,8.85f),.61f,.157f);
             Box(car,"Charger",V(17.65f,1.22f,8.87f),V(.32f,.49f,.18f),m.Trim);
-            Tube(dock,"Inspection lamp",Vector3.zero,.065f,.358f,Vector3.zero,m.Ochre);
-            Tube(dock,"Lens",V(0,.146f,0),.079f,.09f,Vector3.zero,m.Lens);
+            // Lens up; roll the side key towards the aisle (+Z), not into the charger.
+            dock.localRotation=Quaternion.Euler(-90,0,180);
+            FlashlightController.Model(dock,m,out _,false);
             Hot(car,Target.Lamp,V(17.65f,1.243f,8.983f),V(.51f,.72f,.23f));
             for (int k=0;k<3;k++) Box(car,"Back joint",V(19.341f,1.25f,9.29f+.71f*k),V(.045f,2.5f,.037f),m.Trim);
             // The worn polish on the inside pulls the eye back toward the seam.
@@ -127,7 +143,7 @@ namespace Holloway
             Ink(snap,-3,V(0,-.182f,0),.364f,.364f,-90);
             Hot(car,Target.Photo,V(19.24f,1.39f,9.64f),V(.19f,.63f,.59f));
             StationLight.Cabin(car);
-            LightBake.Finish(car,true,leaves[0],leaves[1],slot,dock,snap,bottom,top);
+            LightBake.Finish(car,true,leaves[0],leaves[1],slot,dock,snap,bottom,top,landingKey);
             hall=Node(level.parent,"Arrivals   /   -1",Vector3.zero);
             BuildHall(); BuildWing(bank); hall.position=V(0,Deck,0);
             sound=new PassageAudio(bank,car,log,hall,snap);
@@ -161,6 +177,10 @@ namespace Holloway
             {
                 torch.TakeAt(dock); chapter.Tell("Лампа заряжена."); return;
             }
+            if (k==Target.Floor) floorKey.Tap(); // tactile feedback even when interlocked
+            if (k==Target.Second) readerKey.Tap();
+            if (k==Target.Tea) SelectTea();
+            if (k==Target.Door) TestSeal();
             if (k==Target.Floor && Mathf.Abs(walker.Body.position.z-10)>1.08f)
             { chapter.Tell("Встань между поручнями."); return; }
             if (p.Act(k,torch.Owned,walker.Body.position.x))
@@ -206,6 +226,7 @@ namespace Holloway
                 float z=(2*i-1)*(.38f+.79f*opening);
                 if (leaves[i].localPosition.z!=z) leaves[i].localPosition=V(0,0,z);
             }
+            Show(landingKey,!upstairs && s!=Beat.Rise);
             Show(zero,(int)s<(int)Beat.Fetch); Show(bottom,!upstairs); Show(top,upstairs);
             Show(tail,s==Beat.Thread); Show(slot,!p.Compared && s!=Beat.Compare);
             Show(dock,!torch.Owned);

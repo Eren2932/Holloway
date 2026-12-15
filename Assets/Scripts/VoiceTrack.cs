@@ -23,7 +23,19 @@ namespace Holloway
         string last, group;
         bool held;
         float pace=1, clock;
+        // In the subtitle edition use the cue end. With a take, stop when actual audio ends.
+        public bool DialogueActive => group=="D" && (last==null || !lines.TryGetValue(last,out var take) || take.Group!="D" || Talking);
         public bool Talking => !held && speaker.isPlaying;
+        // Optional takes run at their own pitch, not the stretched story rate.
+        public float SatoPhase(Passage story)
+        {
+            if (group=="D" && last==story.Text && Talking)
+            {
+                var clip=speaker.clip;
+                if (clip && clip.samples>0) return Mathf.Clamp01((float)speaker.timeSamples/clip.samples);
+            }
+            return story.SatoPhase();
+        }
 
         // Only the local story clock changes. Samples always play at their recorded pitch and speed.
         public static float Rate(float slot,float gap,int letters,float length)

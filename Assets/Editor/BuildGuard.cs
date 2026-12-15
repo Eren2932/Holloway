@@ -44,6 +44,7 @@ namespace Holloway.Editor
                 PlayerSettings.GetScriptingBackend(NamedBuildTarget.iOS)!=ScriptingImplementation.IL2CPP))
                 throw new BuildFailedException("Expected com.nur.holloway / iOS build number / IL2CPP");
             RenderGuard.Check();
+            SatoImporter.Validate();
             if (!AssetDatabase.LoadAssetAtPath<Font>("Assets/Resources/ChapterFont.ttf") ||
                 !AssetDatabase.LoadAssetAtPath<Font>("Assets/Resources/ReadingFont.ttf"))
                 throw new BuildFailedException("Missing Cyrillic font");

@@ -176,6 +176,8 @@ namespace Holloway
         public void Draw()
         {
             if (!Choosing && !Modal && !p.ShowingFirst) return;
+            // Show the reader stroke inside the existing 240 ms input guard.
+            if (!Choosing && p.Step==Beat.Compare && age<.16f) return;
             Layout();var before=GUI.color;
             if (Choosing || Modal) Fill(new Rect(0,0,Screen.width,Screen.height),new Color(.016f,.029f,.037f,Choosing?1:.928f));
             if (Choosing)

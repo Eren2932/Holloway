@@ -137,7 +137,7 @@ namespace Holloway
             t.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
             var r = t.gameObject.AddComponent<MeshRenderer>();
             r.sharedMaterial = mat;
-            r.shadowCastingMode = ShadowCastingMode.On;
+            r.shadowCastingMode = mesh.bounds.size.sqrMagnitude<.1156f ? ShadowCastingMode.Off : ShadowCastingMode.On;
             r.receiveShadows = true;
             r.lightProbeUsage = LightProbeUsage.Off;
             r.reflectionProbeUsage = ReflectionProbeUsage.Off;

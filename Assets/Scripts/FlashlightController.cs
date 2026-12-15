@@ -11,6 +11,7 @@ namespace Holloway
         AudioClip click;
         BoxCollider pickup;
         Renderer lens;
+        PushKey switchCap;
         Vector3 origin;
         Quaternion initial, lag;
         float equip, flicker, drop;
@@ -40,30 +41,9 @@ namespace Holloway
             var f = body.gameObject.AddComponent<FlashlightController>();
             f.rig = rig;
             f.hand = Parts.Node(rig.Eye,"Wrist",Vector3.zero);
-            var axis = new Vector3(90,0,0);
-            var rubber=new Material(m.Rubber){ color=new Color(.47f,.51f,.53f) };
-            rubber.Emit(new Color(.024f,.029f,.031f));
-            var alloy=new Material(m.Rust){color=new Color(.45f,.49f,.5f)};
-            alloy.Emit(new Color(.05f,.059f,.062f));
-            var stripe=new Material(m.Ochre){color=new Color(.68f,.46f,.18f)};
-            stripe.Emit(new Color(.13f,.081f,.025f));
-            Parts.Tube(body,"Sleeve",new Vector3(0,0,-.033f),.036f,.225f,axis,rubber);
-            for (int i=0;i<12;i++)
-            {
-                float a=i*Mathf.PI/6;
-                var rib=Parts.Box(body,"Grip flute",new Vector3(.035f*Mathf.Cos(a),.035f*Mathf.Sin(a),-.041f),new Vector3(.004f,.009f,.161f),rubber);
-                rib.localRotation=Quaternion.Euler(0,0,i*30);
-            }
-            Parts.Tube(body,"Tail seal",new Vector3(0,0,-.135f),.039f,.027f,axis,rubber);
-            Parts.Tube(body,"Collar",new Vector3(0,0,.065f),.042f,.024f,axis,alloy);
-            Parts.Tube(body,"Head",new Vector3(0,0,.113f),.048f,.078f,axis,rubber);
-            for (int i=0;i<4;i++) Parts.Tube(body,"Fin",new Vector3(0,0,.084f+.008f*i),.05f,.003f,axis,alloy);
-            Parts.Tube(body,"Bezel",new Vector3(0,0,.144f),.051f,.014f,axis,alloy);
-            Parts.Tube(body,"Station band",new Vector3(0,0,.128f),.049f,.005f,axis,stripe);
-            Parts.Tube(body,"Switch",new Vector3(0,.037f,.032f),.011f,.009f,Vector3.zero,stripe);
-            f.lens = Parts.Tube(body,"Lens",new Vector3(0,0,.154f),.043f,.006f,axis,m.Lens).GetComponent<Renderer>();
+            f.switchCap=Model(body,m,out f.lens,true);
             f.pickup = body.gameObject.AddComponent<BoxCollider>();
-            f.pickup.size = new Vector3(.22f,.16f,.41f);
+            f.pickup.size = new Vector3(.24f,.19f,.415f);
             f.pickup.isTrigger = true;
             var source = Parts.Node(body,"Beam",new Vector3(0,0,.16f));
             f.beam = source.gameObject.AddComponent<Light>();
@@ -85,6 +65,24 @@ namespace Holloway
             f.button = sound.Source(rig.Eye,false);
             f.click = sound.Click;
             return f;
+        }
+
+        internal static PushKey Model(Transform body,SurfaceLibrary m,out Renderer lens,bool portable)
+        {
+            var rubber=new Material(m.Rubber){ color=new Color(.47f,.51f,.53f) };
+            rubber.Emit(new Color(.024f,.029f,.031f));
+            var alloy=new Material(m.Rust){color=new Color(.45f,.49f,.5f)};
+            alloy.Emit(new Color(.05f,.059f,.062f));
+            var stripe=new Material(m.Ochre){color=new Color(.68f,.46f,.18f)};
+            stripe.Emit(new Color(.13f,.081f,.025f));
+            Parts.Tube(body,"Sleeve",new Vector3(0,0,-.033f),.036f,.225f,new Vector3(90,0,0),rubber);
+            for (int i=0;i<12;i++)
+            {
+                float a=i*Mathf.PI/6;
+                var rib=Parts.Box(body,"Grip flute",new Vector3(.035f*Mathf.Cos(a),.035f*Mathf.Sin(a),-.041f),new Vector3(.004f,.009f,.161f),rubber);
+                rib.localRotation=Quaternion.Euler(0,0,i*30);
+            }
+            return Hardware.Torch(body,m,alloy,stripe,out lens,portable);
         }
 
         public override void Use()
@@ -122,6 +120,7 @@ namespace Holloway
             if (!Owned) return;
             if (toggle)
             {
+                switchCap.Tap();
                 if (Stowed) { Stow(false); lit=true; } else lit = !lit;
                 button.PlayOneShot(click,.58f);
                 lens.enabled = beam.enabled = lit;

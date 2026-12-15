@@ -30,11 +30,12 @@ namespace Holloway
             Box(panel,"Status",new Vector3(0,.362f,.22f),new Vector3(.5f,.055f,.046f),lamp);
             var hub = Node(panel,"Transfer",Vector3.forward*.27f);
             var lever = Node(hub,"Throw",Vector3.zero);
-            lever.localRotation = Quaternion.Euler(42,0,0);
+            lever.localRotation = Quaternion.Euler(28,0,0);
             foreach(int sign in new[]{-1,1})
                 Box(lever,"Contact",new Vector3(.154f*sign,0,.13f),new Vector3(.045f,.043f,.26f),m.Rust);
             Tube(lever,"Grip",Vector3.forward*.26f,.045f,.43f,new Vector3(0,0,90),m.Ochre);
-            slots[3] = ChapterItem.Bind(hub,state,Item.Line,new Vector3(1,1,.49f),bank,lever,lamp);
+            Hardware.Trunnion(hub,lever,m,.26f,.411f);
+            slots[3] = ChapterItem.Bind(hub,state,Item.Line,new Vector3(1,1,.65f),bank,lever,lamp);
             for (int i=0;i<3;i++)
             {
                 var crt = Node(t,"Monitor",new Vector3(4.92f+.51f*i,1.09f,5.94f));

@@ -9,6 +9,7 @@ namespace Holloway
         readonly float[] cloth=new float[14], impulse=new float[14];
         Transform sea,froth,pail,eyeBelow,meterBelow,spout,lace,routeStrip,drips;
         Material eyeArt;
+        PushKey gateKey;
         // Open elliptical shells: corrugated outer skin, darker lining, no caps across the cuffs.
         Transform Oilskin(Transform root,string name,float length,float width,float depth,Material material,bool torso)
         {
@@ -93,6 +94,10 @@ namespace Holloway
             for(int i=-5;i<=5;i++) Box(galleryGate,"Bar",V(0,1.125f,i*.146f),V(.047f,2.25f,.027f),m.Rust);
             Box(galleryGate,"Latch",V(0,1.12f,0),V(.16f,.22f,1.52f),m.Trim);
             Plate(galleryGate,"Bypass",V(-.089f,1.12f,0),1.23f,.181f,-90,3);
+            var release=Node(galleryGate,"Grille release",V(-.087f,1.395f,0),-90);
+            Box(release,"Key housing",Vector3.zero,V(.27f,.27f,.082f),m.Trim);
+            gateKey=Hardware.RoundKey(release,V(0,0,.066f),.067f,m,m.Ochre);
+            LightBake.NoCast(release);
             Hot(wing,Target.Bypass,V(7.305f,1.15f,17.98f),V(.198f,1.83f,1.46f));
             Box(wing,"Soffit",V(16.25f,2.94f,18.05f),V(17.5f,.2f,3.5f),m.Ceiling,true);
             Box(wing,"Plaster",V(20.675f,1.12f,16.21f),V(8.65f,3.44f,.18f),m.Wall,true);
@@ -151,8 +156,23 @@ namespace Holloway
             Tube(wing,"Enamel rim",V(24.02f,1.072f,19.43f),.294f,.047f,Vector3.zero,m.Canvas);
             Box(wing,"White contour",V(24.02f,1.48f,19.66f),V(.093f,.753f,.024f),m.Canvas);
             Plate(wing,"Receiver",V(24.02f,2.054f,19.648f),1.56f,.197f,180,5);
-            Tube(wing,"Crank",V(24.02f,1.02f,19.056f),.221f,.072f,V(90,0,0),m.Ochre);
-            Hot(wing,Target.Crank,V(24.02f,1.178f,18.947f),V(1.12f,1.063f,.266f));
+            Tube(wing,"Drive axle",V(24.02f,1.02f,19.119f),.064f,.211f,V(90,0,0),m.Trim);
+            wheelHandle=Moving(Node(wing,"Crank",V(24.02f,1.02f,19.039f)));
+            Hardware.Turn(wheelHandle,"Wheel rim",Vector3.zero,m.Ochre,32,-.017f,.191f,-.023f,.208f,-.013f,.224f,.013f,.224f,.022f,.209f,.017f,.19f,0,.18f,-.017f,.191f);
+            for(int i=0;i<3;i++)
+            {
+                var spoke=Node(wheelHandle,"Hub",Vector3.zero);
+                spoke.localRotation=Quaternion.Euler(0,0,i*120);
+                Box(spoke,"Spoke",V(0,.102f,0),V(.032f,.206f,.032f),m.Rust);
+            }
+            Tube(wheelHandle,"Hub nut",V(0,0,-.021f),.048f,.046f,V(90,0,0),m.Ochre);
+            Tube(wheelHandle,"Crank grip",V(0,.195f,-.083f),.034f,.182f,V(90,0,0),m.Rubber);
+            Tube(wheelHandle,"Cap",V(0,.195f,-.176f),.032f,.014f,V(90,0,0),m.Ochre);
+            lockFinger=Moving(Node(wing,"Wheel lock",V(24.29f,1.02f,19.015f)));
+            Box(lockFinger,"Pawl",V(-.061f,0,0),V(.153f,.045f,.042f),m.Rust);
+            Tube(lockFinger,"Rivet",V(0,0,-.015f),.037f,.032f,V(90,0,0),m.Ochre);
+            LightBake.NoCast(wheelHandle);LightBake.NoCast(lockFinger);
+            Hot(wing,Target.Crank,V(24.02f,1.178f,18.947f),V(1.12f,1.063f,.31f));
             routeStrip=Moving(Box(wing,"Feed confirmed",V(11.69f,2.404f,5.336f),V(1.26f,.028f,.027f),m.Lens));
             drips=Moving(Node(wing,"Droplets",V(24.23f,1.19f,19.27f)));
             for(int i=0;i<4;i++) Tube(drips,"Drop",V(0,i*.068f,0),.011f,.029f,Vector3.zero,m.Brine);

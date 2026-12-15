@@ -24,6 +24,8 @@ namespace Holloway
             { At=at; Source=source; Text=text; Effect=sound; }
         }
         const string Me="Рэн", Live="Мой голос  /  живая линия", Duty="Сато  /  потолочный динамик", Desk="Сато  /  за стеклом", Shore="Мика  /  берег";
+        // Last-cue boundaries are shared with Tick, not a second dialogue timeline.
+        const float LineEnd=36,NumberEnd=31,PairEnd=7.2f,NamesEnd=5.5f,RouteEnd=41,PalmEnd=14.6f,PermissionEnd=26.5f;
         static readonly Cue[] Silence = Array.Empty<Cue>();
         static readonly Cue[] Call = {
             new Cue(0,"Регистратор","[По микрофону проводят мокрой тканью]",Sound.Cloth),
@@ -138,6 +140,17 @@ namespace Holloway
         public bool Compared => (int)Step >= (int)Beat.Pair;
         public bool Offered => Step==Beat.Rise ? Age>=7.3f : (int)Step>=(int)Beat.Landing;
         public bool ShowingFirst => Step==Beat.Number && Age<7.8f;
+        public bool SatoSpeaking => (Source==Desk || Source==Duty) && Text!=null && Text!="";
+        public float SatoPhase()
+        {
+            if (!SatoSpeaking || index<0) return 0;
+            float start=track[index].At;
+            float end=index+1<track.Length ? track[index+1].At :
+                Step==Beat.Names ? NamesEnd : Step==Beat.Route ? RouteEnd : Step==Beat.Palm ? PalmEnd :
+                Step==Beat.Permission ? PermissionEnd : Step==Beat.Line ? LineEnd :
+                Step==Beat.Number ? NumberEnd : Step==Beat.Pair ? PairEnd : start;
+            return end>start ? Math.Min(1,(Age-start)/(end-start)) : 0;
+        }
         public bool PlayingBack => replay>=0;
         public bool CanRide(bool owns,float x) => Step==Beat.Ready && owns && x>=17.12f && x<=19.36f;
         public bool CanInspectPhoto => Offered && !HasPhoto && !Mounted;
@@ -231,27 +244,27 @@ namespace Holloway
             switch (Step)
             {
                 case Beat.Call: if (Age>=7) Enter(Beat.Answer); break;
-                case Beat.Line: if (Age>=36) Enter(Beat.Thread); break;
-                case Beat.Number: if (Age>=31) Enter(Beat.Fetch,Fetch); break;
+                case Beat.Line: if (Age>=LineEnd) Enter(Beat.Thread); break;
+                case Beat.Number: if (Age>=NumberEnd) Enter(Beat.Fetch,Fetch); break;
                 case Beat.Fetch: if (Age>=15 && !PlayingBack) Enter(Beat.Align,Align); break;
                 case Beat.Align: if (Age>=1.95f) Enter(Beat.Opening,Open); break;
                 case Beat.Opening: if (Age>=2.25f) Enter(Beat.Board); break;
-                case Beat.Pair: if (Age>=7.2f) Enter(Beat.Ready); break;
+                case Beat.Pair: if (Age>=PairEnd) Enter(Beat.Ready); break;
                 case Beat.Closing: if (Age>=2.25f) Enter(Beat.Rise,Rising); break;
                 case Beat.Rise: if (Age>=19) Enter(Beat.Landing,Open); break;
                 case Beat.Landing: if (Age>=2.25f) Enter(Beat.Hall); break;
                 case Beat.Hall: if (nearDesk) Enter(Beat.Names,Intro); break;
-                case Beat.Names: if (Age>5.5f) Text=null; break;
+                case Beat.Names: if (Age>NamesEnd) Text=null; break;
                 case Beat.Reply: if (Age>=11.7f) Enter(Beat.Spool); break;
-                case Beat.Route: if (Age>=41) Enter(Beat.Radio); break;
+                case Beat.Route: if (Age>=RouteEnd) Enter(Beat.Radio); break;
                 case Beat.Sending: if (Age>=6) Enter(Beat.Listen); break;
                 case Beat.Coast: if (Age>=52.5f) Enter(Beat.Wardrobe); break;
                 case Beat.Report: if (Age>=9.7f) Enter(Beat.Return); break;
                 case Beat.Draft: if (Age>=5.8f) Enter(Beat.Sleeve); break;
-                case Beat.Palm: if (Age>=14.6f) Enter(Beat.Gallery); break;
+                case Beat.Palm: if (Age>=PalmEnd) Enter(Beat.Gallery); break;
                 case Beat.Bucket: if (Age>=4.8f) Enter(Beat.Cross); break;
                 case Beat.Whisper: if (Age>=7.2f) Enter(Beat.Below); break;
-                case Beat.Permission: if (Age>=26.5f) Enter(Beat.Cleared); break;
+                case Beat.Permission: if (Age>=PermissionEnd) Enter(Beat.Cleared); break;
             }
         }
         public string WorkshopGoal { get; private set; }
@@ -303,7 +316,7 @@ namespace Holloway
                     case Beat.Board: case Beat.Compare: return 1;
                     case Beat.Ready: return 2;
                     case Beat.Hall: return 3;
-                    case Beat.Names: return Age>=5.5f ? 4 : 0;
+                    case Beat.Names: return Age>=NamesEnd ? 4 : 0;
                     case Beat.Spool: case Beat.Tape: return 5;
                     case Beat.Radio: return 6;
                     case Beat.Listen: return 7;

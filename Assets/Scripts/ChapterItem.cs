@@ -12,6 +12,7 @@ namespace Holloway
         BoxCollider target;
         Transform lever;
         Material lamp;
+        internal PushKey PlaybackKey;
         bool switching;
         float logDelay;
         float travel;
@@ -21,7 +22,7 @@ namespace Holloway
         {
             if (!switching || chapter.Reading) return;
             travel = Mathf.Min(1,travel+Time.deltaTime*3.7f);
-            lever.localRotation = Quaternion.Slerp(initial,Quaternion.Euler(-38,0,0),Mathf.SmoothStep(0,1,travel));
+            lever.localRotation = Quaternion.Slerp(initial,Quaternion.Euler(-28,0,0),Mathf.SmoothStep(0,1,travel));
             if (travel>=1) switching=false;
         }
 
@@ -48,7 +49,7 @@ namespace Holloway
             target.enabled=false;
             if (lever)
             {
-                lever.localRotation=Quaternion.Euler(-38,0,0);
+                lever.localRotation=Quaternion.Euler(-28,0,0);
                 lamp.Emit(new Color(.082f,1.84f,.61f));
             }
             else foreach (var r in GetComponentsInChildren<Renderer>()) r.enabled=false;
@@ -61,6 +62,7 @@ namespace Holloway
             {
                 if (Time.time<logDelay) return;
                 logDelay=Time.time+.48f;
+                if (PlaybackKey) PlaybackKey.Tap();
             }
             if (Kind==Item.Dispatch && chapter.Next.LogAction)
             {

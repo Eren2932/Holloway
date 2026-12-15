@@ -7,6 +7,9 @@ namespace Holloway
     public sealed partial class PassageWorld
     {
         Transform wing,cloakGate,closer,notch,pendant,held,mitten,streak,galleryGate,handRoot;
+        Transform wheelHandle,lockFinger;
+        PushKey remoteKey;
+        float notchTravel,lockTravel,remoteReturn;
         readonly List<Transform> loose=new List<Transform>();
         Material tidePrint,signs,tankFace,glassFace,skin,untouched;
         readonly Transform[] cord=new Transform[12];
@@ -26,7 +29,9 @@ namespace Holloway
             float tw=label ? 1 : .5f,th=label ? .125f : .5f;
             for(int j=0;j<v.Length;j++) uv[j]=new Vector2(((label?0:tile%2)+.5f-v[j].x/w*.99f)*tw,
                 1-((label?tile:tile/2)+.5f-v[j].y/h*.98f)*th);
-            mesh.uv=uv;return t;
+            mesh.uv=uv;
+            if (label) Hardware.Frame(t,w,h,m);
+            return t;
         }
         void NorthPartition()
         {
@@ -83,6 +88,7 @@ namespace Holloway
             Hot(closer,Target.Closer,V(-.14f,1.18f,0),V(1.33f,1.89f,.364f));
             notch=Moving(Node(wing,"Keeper",V(4.825f,.133f,22.575f)));
             Box(notch,"Tooth",V(.115f,0,0),V(.316f,.065f,.112f),m.Ochre);
+            Tube(wing,"Keeper pin",V(4.825f,.133f,22.558f),.05f,.166f,V(90,0,0),m.Rust);
             for(int i=0;i<3;i++) Box(notch,"Flute",V(.085f+i*.067f,.045f,0),V(.028f,.044f,.106f),m.Rust);
             Plate(wing,"First tooth",V(4.52f,.43f,22.69f),.746f,.13f,180,2);
             Hot(wing,Target.Tooth,V(4.89f,.256f,22.535f),V(.69f,.51f,.286f));
@@ -90,7 +96,7 @@ namespace Holloway
             Plate(wing,"Switch",V(4.216f,1.801f,21.8f),.897f,.141f,90,1);
             pendant=Moving(Node(wing,"Docked switch",jack)); Pendant(pendant);
             Hot(wing,Target.Pendant,jack,V(.376f,.736f,.512f));
-            held=Node(torch.Eye,"Hand switch",V(.181f,-.158f,.361f)); Pendant(held);
+            held=Node(torch.Eye,"Hand switch",V(.181f,-.158f,.361f)); remoteKey=Pendant(held);
             held.localRotation=Quaternion.Euler(-17,-27,-12);
             LightBake.Finish(held,true);
             LightBake.NoCast(held);
@@ -116,11 +122,12 @@ namespace Holloway
             Show(targets[Target.Mitt].transform,false);Show(targets[Target.Crank].transform,false);
             spout.localRotation=Quaternion.Euler(0,18,0);
         }
-        void Pendant(Transform going)
+        PushKey Pendant(Transform going)
         {
             Box(going,"Grip",Vector3.zero,V(.068f,.157f,.058f),m.Ochre);
-            Tube(going,"Button",V(0,.084f,0),.027f,.024f,Vector3.zero,red);
+            Tube(going,"Cable boot",V(0,-.083f,0),.021f,.029f,Vector3.zero,m.Rubber);
             for (int i=0;i<4;i++) Box(going,"Rubber",V(0,-.066f+.018f*i,0),V(.071f,.009f,.062f),m.Trim);
+            return Hardware.Pendant(going,m,red);
         }
         void Glaze(Material pane)
         {

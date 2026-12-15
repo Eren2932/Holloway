@@ -61,10 +61,16 @@ namespace Holloway
                     if (From(Beat.Report)) { chapter.Tell("Чайник сухой. На ободке ни капли."); break; }
                     if (!Carrying) { chapter.Tell(torch.Lit ? "Слепит. Вижу только своё отражение." : "Лампа внутри. А кнопка осталась по ту сторону двери."); break; }
                     if (!intake.Latched) { chapter.Tell("Провод натянулся. Дверь сейчас выдернет вилку!"); break; }
-                    if (p.Advance(Beat.Cabinet)) { PlayNear(foley.Click,.84f);Carrying=false; }
+                    if (p.Advance(Beat.Cabinet))
+                    {
+                        // Commit gameplay immediately. Keep only the visual in the hand for the return stroke.
+                        remoteKey.Tap();remoteReturn=.29f;
+                        PlayNear(foley.Click,.84f);Carrying=false;
+                    }
                     break;
                 case Target.Mitt: p.Advance(Beat.Sleeve);break;
                 case Target.Bypass:
+                    gateKey.Tap();
                     if (!p.Advance(Beat.Gallery)) chapter.Tell("Решётку отпирают с поста.");
                     else PlayNear(foley.Lock,.85f);
                     break;
@@ -74,6 +80,11 @@ namespace Holloway
                     else if (wheel>=3) p.Advance(Beat.Below);
                     break;
             }
+        }
+        public void ClearReturnedSwitch()
+        {
+            if (remoteReturn<=0 || Carrying) return;
+            remoteReturn=0;Show(held,false);Show(handRoot,false);Show(pendant,true);
         }
         public void ReturnSwitch()
         {
@@ -107,10 +118,14 @@ namespace Holloway
             }
             changed|=gap!=intake.Opening;
             closer.localPosition=V(5.73f+intake.Opening,0,22.8f);
-            notch.localRotation=Quaternion.Euler(0,0,intake.Latched?0:72);
+            float latch=intake.Latched?1:0;
+            notchTravel=dt==0?latch:Mathf.MoveTowards(notchTravel,latch,dt*3.8f);
+            notch.localRotation=Quaternion.Euler(0,0,72*(1-Mathf.SmoothStep(0,1,notchTravel)));
             if (Carrying && (feet.z<19.44f || feet.x>7.21f)) ReturnSwitch();
-            Show(held,Carrying);Show(handRoot,Carrying);
-            Show(pendant,!Carrying);Show(targets[Target.Pendant].transform,!Carrying && !proved);
+            remoteReturn=torch.Stowed?Mathf.Max(0,remoteReturn-dt):0;
+            bool inHand=Carrying || remoteReturn>0;
+            Show(held,inHand);Show(handRoot,inHand);
+            Show(pendant,!inHand);Show(targets[Target.Pendant].transform,!Carrying && !proved);
             Show(targets[Target.Mitt].transform,p.Step==Beat.Sleeve);
             Show(targets[Target.Crank].transform,From(Beat.Below));
             float power=p.Step==Beat.Report ? Ease(.19f,1.06f,p.Age) : proved?1:0;
@@ -145,7 +160,7 @@ namespace Holloway
             var eye=torch.Eye;
             if (HoldingRail) eye.localRotation*=Quaternion.Euler(3,0,-6*Mathf.Sin(rescue*Mathf.PI));
             if (p.Step==Beat.Draft) eye.localRotation*=Quaternion.Euler(0,0,2.1f*Mathf.Exp(-Mathf.Abs(p.Age-1.27f)*12));
-            if (!Carrying) return;
+            if (!Carrying && remoteReturn<=0) return;
             var grip=V(.181f+.007f*Mathf.Sin(3*windClock),-.158f,.361f);
             float scale=1;
             if (Physics.SphereCast(eye.position,.079f,eye.TransformDirection(grip.normalized),out var hit,grip.magnitude,1,QueryTriggerInteraction.Ignore))

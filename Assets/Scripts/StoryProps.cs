@@ -37,10 +37,11 @@ namespace Holloway
             Box(box,"Insulator",new Vector3(0,-.116f,.145f),new Vector3(.29f,.29f,.054f),m.Trim);
             var control = Node(box,"Breaker",new Vector3(0,-.092f,.18f));
             var lever = Node(control,"Rocker",Vector3.zero);
-            lever.localRotation = Quaternion.Euler(38,0,0);
+            lever.localRotation = Quaternion.Euler(28,0,0);
             Box(lever,"Stem",new Vector3(0,0,.095f),new Vector3(.049f,.048f,.19f),m.Rust);
             Box(lever,"Grip",new Vector3(0,0,.19f),new Vector3(.285f,.06f,.075f),brass);
-            slots[4] = ChapterItem.Bind(control,state,Item.Breaker,new Vector3(.76f,1.13f,.32f),bank,lever,lamp);
+            Hardware.Trunnion(control,lever,m,.19f,.263f);
+            slots[4] = ChapterItem.Bind(control,state,Item.Breaker,new Vector3(.76f,1.13f,.52f),bank,lever,lamp);
             // Supply LED is local. Interlock and recorder use the ready circuit.
             lamp = new Material(lamp);
             Box(site,"Interlock",new Vector3(11.87f,2.48f,10),new Vector3(.09f,.085f,.54f),lamp);
@@ -55,8 +56,11 @@ namespace Holloway
             Box(log,"Body",Vector3.zero,new Vector3(.48f,.68f,.144f),m.Trim,true);
             Box(log,"Display",new Vector3(0,.09f,.078f),new Vector3(.45f,.29f,.019f),lamp);
             for (int i=0;i<4;i++) Box(log,"Record",new Vector3(-.046f,.18f-i*.056f,.092f),new Vector3(.28f,.019f,.013f),m.Trim);
-            Box(log,"Play",new Vector3(0,-.18f,.095f),new Vector3(.13f,.064f,.06f),new Material(brass));
-            slots[5] = ChapterItem.Bind(log,state,Item.Dispatch,new Vector3(.535f,.85f,.31f),bank);
+            var keycap=Hardware.RectKey(log,new Vector3(0,-.18f,.099f),.177f,.082f,m,new Material(brass));
+            keycap.name="Play";
+            for(int i=-1;i<=1;i++) Box(keycap.transform,"Play grip",new Vector3(i*.028f,0,.028f),new Vector3(.006f,.048f,.006f),m.Trim);
+            slots[5] = ChapterItem.Bind(log,state,Item.Dispatch,new Vector3(.558f,.85f,.33f),bank);
+            slots[5].PlaybackKey=keycap;
             Markings.Place(site,m);
             return lamp;
         }
