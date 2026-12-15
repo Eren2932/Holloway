@@ -37,7 +37,7 @@ namespace Holloway
         }
         bool ZeroAudio(Sound fx)
         {
-            if (!p.InGlass) return false;
+            if (!p.InGlass && !p.InShift) return false; // IV and V share handheld foley.
             switch (fx)
             {
                 case Sound.Rap:PlayNear(foley.Knock,.55f);break;
@@ -97,7 +97,8 @@ namespace Holloway
             if (p.Step==Beat.GoBack) { feet.x=14.77f;feet.z=10;yaw=90; }
             if (anchor==30) { feet=V(14.77f,Deck+.025f,10);yaw=-90; }
             if (anchor==31) { feet=V(5,Deck+.025f,10);yaw=-90;companionX=6.13f;atDoor=true; }
-            if (anchor>=32) ShiftSpawn(anchor,out feet,out yaw);
+            if (anchor>=47) LowSpawn(anchor,out feet,out yaw);
+            else if (anchor>=32) ShiftSpawn(anchor,out feet,out yaw);
             walker.Capsule.enabled=false;walker.Body.position=feet;walker.Capsule.enabled=true;
             rig.Face(yaw);
         }

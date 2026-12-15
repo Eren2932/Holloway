@@ -10,7 +10,13 @@ namespace Holloway
             float ratio=Mathf.Min(safe.height/720,safe.width/1024);
             return new Rect(safe.xMax-271*ratio,safe.yMax-116*ratio,249*ratio,100*ratio);
         }
-        public void ShowMeter()
+        public static float FieldPulse(float t)
+        {
+            float phase=Mathf.Repeat(t,3.8f);
+            float pulse=Mathf.Sin(Mathf.PI*Mathf.Clamp01((phase-.26f)/.96f));
+            return pulse+.55f*Mathf.Sin(Mathf.PI*Mathf.Clamp01((phase-1.56f)/1.36f));
+        }
+        public void ShowMeter(float fieldTime)
         {
             if (!p.HasPortable || Choosing || Modal) return;
             Layout();var before=GUI.color;
@@ -24,12 +30,13 @@ namespace Holloway
                 Fill(new Rect(pivot.x+41*u*Mathf.Sin(angle),pivot.y-41*u*Mathf.Cos(angle),3*u,(j%3==0?9:4)*u),warm);
             }
             var saved=GUI.matrix;
-            GUIUtility.RotateAroundPivot(p.Receiving ? -32 : 32-52*Pulse(p),pivot);
+            float breath=p.InLow ? FieldPulse(fieldTime) : 0;
+            GUIUtility.RotateAroundPivot(p.CutOff ? 0 : p.Receiving ? -32+17*breath : 32-52*Pulse(p),pivot);
             Fill(new Rect(pivot.x-2*u,pivot.y-36*u,4*u,38*u),Color.white);GUI.matrix=saved;
             Label(new Rect(r.x+88*u,r.y+7*u,152*u,39*u),"ПОД НАСТИЛ",18,warm);
             var key=new Rect(r.x+88*u,r.y+47*u,152*u,44*u);
-            Fill(key,p.Receiving?new Color(.19f,.36f,.33f):new Color(.49f,.19f,.12f));
-            Label(key,p.Receiving?"ПРИЁМ":p.Step==Beat.WaitRx?"ОТПУСТИТЬ":"ПЕРЕДАЧА",18,Color.white);
+            Fill(key,p.CutOff?new Color(.22f,.23f,.23f):p.Receiving?new Color(.19f,.36f,.33f):new Color(.49f,.19f,.12f));
+            Label(key,p.CutOff?"ТИШИНА":p.Receiving?"ПРИЁМ":p.Step==Beat.WaitRx?"ОТПУСТИТЬ":"ПЕРЕДАЧА",18,Color.white);
             GUI.color=before;
         }
         // Same impulse for the cup and the moving-coil meter. Not driven by Time.time.

@@ -178,6 +178,10 @@ namespace Holloway
         static string LandingName(int bits)
         {
             int a=Passage.Landing(bits);
+            if (a>=57 && (bits&(1<<24))!=0) return a==63?"−2    /    Просьба Аои":"−2    /    Смотровые окна";
+            if (a>=51) return "−2    /    "+((bits&(1<<24))!=0 ? "Пульт люльки" : "Две трубы");
+            if (a>=49) return "−2    /    За лазаретом";
+            if (a>=47) return "−1    /    Лебёдка";
             if (a>=42) return "-1    /    "+(a==46 ? "К служебному спуску" : "Голос под сиденьем");
             if (a>=36) return "-1    /    Три фамилии";
             if (a>=32) return "-1    /    Приёмная насосной";

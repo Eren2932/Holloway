@@ -43,12 +43,32 @@ namespace Holloway.Editor
         static void Shirts() { Jump(27); }
         [MenuItem("Holloway/Play IV at yellow door (no saves)")]
         static void AtDoor() { Jump(31,1); }
-        static void Jump(int stage,int mark=0)
+        [MenuItem("Holloway/Play V at intake (no saves)")]
+        static void Survey() { Jump(33); }
+        [MenuItem("Holloway/Play V at roster (no saves)")]
+        static void Roster() { Jump(35,0,5<<16); }
+        [MenuItem("Holloway/Play V at lift (no saves)")]
+        static void LiftStop() { Jump(39,0,5<<16); }
+        [MenuItem("Holloway/Play V at bench (no saves)")]
+        static void Seat() { Jump(42,0,21<<16); }
+        [MenuItem("Holloway/Play VI from hall (no saves)")]
+        static void Descent() { Jump(46,0,21<<16); }
+        [MenuItem("Holloway/Play VI at the pipes (no saves)")]
+        static void AtCap() { Jump(51,0,21<<16); }
+        [MenuItem("Holloway/Play VI after interruption (no saves)")]
+        static void AfterPinch() { Jump(53,0,(21<<16)|(3<<23)); }
+        [MenuItem("Holloway/Play VI at windows (no saves)")]
+        static void Windows() { Jump(57,0,(21<<16)|(1<<24)); }
+        [MenuItem("Holloway/Play VI at the mark (no saves)")]
+        static void Mark() { Jump(60,0,(21<<16)|(1<<24)|(3<<25)|(3<<27)); }
+        static void Jump(int stage,int mark=0,int local=0)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling) return;
             if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().path!="Assets/Scenes/Main.unity")
             { Debug.LogWarning("Open Main.unity first"); return; }
-            SessionState.SetInt("Holloway.WingOnce",Passage.Encode(stage)|48|(mark<<13));
+            int bits=Passage.Encode(stage)|48|(mark<<13)|local;
+            Check(Passage.Valid(bits),"invalid rehearsal "+stage);
+            SessionState.SetInt("Holloway.WingOnce",bits);
             EditorApplication.isPlaying=true;
         }
         static void Check(bool pass,string reason)
@@ -121,6 +141,76 @@ namespace Holloway.Editor
             Check(Hit(Target.Floor) && !Hit(Target.Floor),"return once");Until(p,Beat.Home,dt);
             Check(!p.OnZero && !p.Locked && Hit(Target.Door),"arrival");Restart(p,Beat.KnockDoor);Until(p,Beat.Threshold,dt);
             Check(Passage.Landing(p.Snapshot(true,true))==31,"handoff");
+        }
+        static void CheckShift(Passage p,float dt,int mode)
+        {
+            bool Hit(Target k) => p.Act(k,true,10);
+            int coughs=0;
+            p.Emit+=fx=>{if (fx==Sound.LowerBreath) coughs++;};
+            void Resume(Beat s)
+            {
+                string text=p.Text;
+                Restart(p,s);
+                Check(p.InShift && !p.InGlass && p.Text==text && p.Goal(true).Length>0,"shift restore "+s);
+            }
+            Check(Hit(Target.Door) && !p.ReceiveLower(),"yellow door");
+            p.Tick(5,false); if (mode==0) Check(p.ReceiveLower(),"early radio");
+            Resume(Beat.Unseal);Until(p,Beat.Survey,dt);
+            Check(Hit(Target.CutWire) && Hit(Target.Stump) && Hit(Target.Concrete) && Hit(Target.Concrete),"seal");
+            Check(!p.Explain(6),"phone is not proof");p.FinishInspection(false);Resume(Beat.Survey);
+            Check(Hit(Target.Prints) && Hit(Target.Concrete) && p.Explain(5),"foot direction");
+            Resume(Beat.NoWay);Until(p,Beat.ToBoard,dt);Check(Hit(Target.Names),"board");
+            p.Tick(10,false);if (mode==1) Check(p.ReceiveLower(),"during roster");Resume(Beat.RollCall);
+            if (mode>=2)
+            {
+                Until(p,Beat.AllClear,dt);
+                if (mode==2) Check(p.ReceiveLower() && !p.ApproachCabin(),"simultaneous receive");
+                else
+                {
+                    Check(p.ApproachCabin(),"threshold");p.Tick(5.2f,false);
+                    if (mode==3) Check(p.ReceiveLower() && p.Step==Beat.AtLift,"preserve line");
+                    Resume(Beat.AtLift);
+                    if (mode==4) { Until(p,Beat.WaitRx,dt);Resume(Beat.WaitRx);Check(p.ReceiveLower(),"late radio"); }
+                }
+            }
+            if (mode<3) { Until(p,Beat.ByBench,dt);Resume(Beat.ByBench); }
+            Until(p,Beat.Cough,dt);Resume(Beat.Cough);Check(!p.ReceiveLower(),"duplicate radio");
+            Until(p,Beat.Talk,dt);Check(Hit(Target.Mouthpiece) && !Hit(Target.Mouthpiece),"one microphone");
+            Until(p,Beat.PassVoice,dt);Check(Hit(Target.SecondVoice),"pass");
+            p.Tick(27.3f,false);Resume(Beat.OneMore);Until(p,Beat.Descent,dt);Resume(Beat.Descent);
+            Check(coughs==1,"cough must only play once");
+        }
+        static void CheckLow(Passage p,float dt,bool lose)
+        {
+            bool Hit(Target k) => p.Act(k,true,1.15f);
+            void Walk(float x,float y,float z,float seconds)
+            {
+                for(int i=0;i<Mathf.CeilToInt(seconds/dt);i++) { p.Tick(dt,false);p.WalkLow(dt,x,y,z); }
+            }
+            void Cold(int slot)
+            {
+                int bits=p.Snapshot(true,false,true);var copy=new Passage();int sounds=0;
+                copy.Emit+=fx=>sounds++;copy.Restore(bits);
+                Check(copy.InLow && !copy.InShift && !copy.InGlass && copy.Anchor==slot && copy.Step==p.Step &&
+                    copy.Snapshot(true,false,true)==bits && sounds==0,"low restart "+slot);
+            }
+            Check(Hit(Target.ServiceGate) && !Hit(Target.ServiceGate),"grille once");Cold(47);
+            Walk(8,0,5,1.8f);Cold(48);Walk(8,-5.4f,-8.35f,dt);Cold(49);
+            Walk(-7.5f,-5.4f,2,dt);Cold(50);Walk(-2,-8.1f,9,dt);Cold(51);
+            Check(Hit(Target.Inlet) && Hit(Target.ReturnPipe) && p.Branches==3,"two tubes");
+            Check(!Hit(Target.ServiceTooth) && Hit(Target.ServiceDoor),"closed latch");
+            Walk(1.15f,-8.1f,9,1);Walk(2.4f,-8.1f,8.92f,6);
+            Check(p.ServiceCloser.Opening>1.2f && !p.CutOff,"sill occupied");
+            if (lose)
+            {
+                Walk(3.68f,-8.1f,9,dt);Cold(52);Walk(3.68f,-8.1f,9,3);Cold(53);
+                Check(p.CutOff && Hit(Target.ServiceDoor),"inside release");Walk(3.68f,-8.1f,9,.9f);Cold(54);
+            }
+            Check(Hit(Target.ServiceTooth) && !Hit(Target.ServiceTooth),"tooth once");Cold(55);
+            Walk(3.68f,-8.1f,9,5.6f);Cold(56);Walk(3.68f,-8.1f,9,6);Cold(57);
+            Check(p.FarSide && p.LostContact==lose && Mathf.Approximately(p.ServiceCloser.Opening,.16f),"first tooth");
+            Check(Hit(Target.ServiceDoor),"return release");Walk(3.68f,-8.1f,9,1);Walk(1.15f,-8.1f,9,6);Cold(57);
+            Check(!p.FarSide && !p.CutOff,"return from desk");
         }
         [MenuItem("Holloway/Check passage logic")]
         public static void Verify()
@@ -205,9 +295,9 @@ namespace Holloway.Editor
                     Until(p,step,dt);
                     Check(p.Advance(step) && !p.Advance(step),"duplicate "+step);
                 }
-                Until(p,Beat.Cleared,dt); CheckGlass(p,dt,(k&4)!=0);
+                Until(p,Beat.Cleared,dt); CheckGlass(p,dt,(k&4)!=0); CheckShift(p,dt,k%5); CheckLow(p,dt,(k&8)!=0);
             }
-            Debug.Log("[Holloway] Passage: checkpoint round trips and 32 progressions through Glass OK");
+            Debug.Log("[Holloway] Passage: checkpoint round trips and 32 progressions through VI.16 OK");
         }
     }
 }

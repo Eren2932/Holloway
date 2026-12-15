@@ -73,7 +73,7 @@ namespace Holloway
             new Cue(12.4f,Me,"Я знаю. Я его под ногами слышал.")
         };
         public bool Tried { get; private set; }
-        public bool InGlass => (int)Step>=(int)Beat.SealUp;
+        public bool InGlass => (int)Step>=(int)Beat.SealUp && (int)Step<=(int)Beat.Threshold;
         public bool OnZero => Step==Beat.Hoist ? Age>9 : Step==Beat.Lowering ? Age<=9 : (int)Step>=(int)Beat.OpenZero && (int)Step<=(int)Beat.SealDown;
         public bool RunningLift => Step==Beat.Rise || Step==Beat.Hoist || Step==Beat.Lowering;
         public bool CanTry => !Tried && (Step==Beat.Pressure || Step==Beat.Link || Step==Beat.RouteDrain);

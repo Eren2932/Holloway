@@ -153,13 +153,14 @@ namespace Holloway
             LightBake.Finish(car,true,leaves[0],leaves[1],slot,dock,snap,bottom,top,landingKey,levelZero,warning,clearPlate);
             hall=Node(level.parent,"Arrivals   /   -1",Vector3.zero);
             BuildHall(); BuildWing(bank); hall.position=V(0,Deck,0);
-            BuildZero(); BuildShift();
+            BuildZero(); BuildShift(); BuildLow();
             sound=new PassageAudio(bank,car,log,hall,snap);
-            p.Emit+=fx=>{ if (!ShiftAudio(fx) && !ZeroAudio(fx) && !WingAudio(fx)) sound.Play(fx,p.Step); };
+            p.Emit+=fx=>{ if (!LowAudio(fx) && !ShiftAudio(fx) && !ZeroAudio(fx) && !WingAudio(fx)) sound.Play(fx,p.Step); };
             Apply();
         }
         public string Prompt(Target k)
         {
+            if ((int)k>=(int)Target.ServiceGate || p.InLow && (k==Target.Radio || k==Target.Names || k==Target.Tea)) return LowPrompt(k);
             if (p.InShift)
             {
                 string specific=ShiftPrompt(k);if (specific.Length>0) return specific;
@@ -187,6 +188,8 @@ namespace Holloway
         public void Use(Target k)
         {
             if (!targets[k].gameObject.activeInHierarchy || chapter.Reading || p.Inspecting) return;
+            if ((int)k>=(int)Target.ServiceGate || p.InLow && (k==Target.Radio || k==Target.Names || k==Target.Tea))
+            { UseLow(k);return; }
             if (p.InShift && UseShift(k)) return;
             if ((int)k>=(int)Target.Pane) { UseZero(k); return; }
             if ((int)k>=(int)Target.Coats) { UseWing(k); return; }
@@ -269,7 +272,7 @@ namespace Holloway
             button.Emit(s==Beat.Answer ? Color.white*2.1f : p.Active ? Color.black : new Color(.33f,.19f,.035f));
             indicator.Emit(s==Beat.Ready || s==Beat.Cleared || s==Beat.GoBack ? new Color(2.4f,1.71f,.68f) : new Color(.27f,.09f,.02f));
             if (upstairs && !high) AnimateHall();
-            if (p.InGlass && !p.InShift) ApplyZero();
+            if (p.InGlass) ApplyZero();
             sound.Mix(s,t);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             CheckLanding();

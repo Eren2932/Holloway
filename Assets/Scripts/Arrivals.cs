@@ -70,9 +70,12 @@ namespace Holloway
                 Box(hall,"Casing",V(16.13f,1.22f,10+.821f*j),V(.084f,2.44f,.142f),m.Trim);
                 if (j<0)
                 {
-                Box(hall,"Plaster",V(9.925f,1.77f,10+6.21f*j),V(12.85f,3.54f,.18f),m.Wall,true);
-                Box(hall,"Scuffed dado",V(9.93f,.574f,10+6.1f*j),V(12.84f,1.15f,.075f),m.Tile);
-                Box(hall,"Chair rail",V(9.93f,1.16f,10+6.07f*j),V(12.84f,.045f,.062f),m.Wood);
+                    // Service opening x=7..9. The grille is solid even before the VI wing is active.
+                    Box(hall,"Plaster",V(5.25f,1.77f,3.79f),V(3.5f,3.54f,.18f),m.Wall,true);
+                    Box(hall,"Plaster",V(12.675f,1.77f,3.79f),V(7.35f,3.54f,.18f),m.Wall,true);
+                    Box(hall,"Gate head",V(8,3,3.79f),V(2,1.08f,.18f),m.Trim,true);
+                    Box(hall,"Scuffed dado",V(12.675f,.574f,3.9f),V(7.35f,1.15f,.075f),m.Tile);
+                    Box(hall,"Chair rail",V(12.675f,1.16f,3.93f),V(7.35f,.045f,.062f),m.Wood);
                 }
                 else NorthPartition();
                 Tube(hall,"Supply",V(9.96f,3.17f,10+j*5.76f),.099f,12.62f,V(0,0,90),m.Rust);
@@ -252,7 +255,9 @@ namespace Holloway
             bool talking=p.Step==Beat.Sending || p.Step==Beat.Listen;
             Show(transmit,talking); Show(receive,!talking);
             radioKey.Hold(talking,!radioInitialised);radioInitialised=true;
-            if (p.InShift) AnimateShift();
+            if (p.InShift || p.InLow) AnimateShift();
+            if (p.Step==Beat.OneMore && p.Age>=26) LowCast(0);
+            if (p.Step==Beat.Descent || p.InLow) AnimateLow();
             needle.localRotation=Quaternion.Euler(0,0,talking ? -36 : p.Step==Beat.Coast ? -15+18*Mathf.Sin(18*t) : 39);
         }
     }

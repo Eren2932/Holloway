@@ -91,7 +91,8 @@ namespace Holloway
             // Aoi stops the car. There is no call or automatic door closure, not even
             // if the player stepped inside before the roster finished speaking.
             if (s==Beat.AtLift || s==Beat.WaitRx) indicator.Emit(new Color(.97f,.034f,.018f));
-            StageGroup(s,age);
+            twin.HasThread(true);
+            if (!p.InLow && s!=Beat.Descent) StageGroup(s,age);
         }
         void StageGroup(Beat s,float age)
         {

@@ -166,7 +166,7 @@ namespace Holloway
             // Android maps system Back (including gesture navigation) to Escape.
             if (Input.GetKeyDown(KeyCode.Escape))
             {
-                if (!paused && overlay.Modal) { overlay.Cancel(); if (chapter.Next.InGlass) overlay.Save(torch); }
+                if (!paused && overlay.Modal) { overlay.Cancel(); if (chapter.Next.InGlass || chapter.Next.InShift) overlay.Save(torch); }
                 else if (!paused && chapter.Reading) reader.Close();
                 else Pause(!paused);
                 return;
@@ -201,7 +201,7 @@ namespace Holloway
                 if (next.Step==Beat.Shirts) overlay.Save(torch);
                 if (!overlay.Modal)
                 {
-                    if (next.InGlass) overlay.Save(torch);
+                    if (next.InGlass || next.InShift) overlay.Save(torch);
                     world.Apply();
                     Physics.SyncTransforms();
                     focus=Interactable.Trace(rig.View);
@@ -256,10 +256,11 @@ namespace Holloway
                 bool locked=next.Locked;
                 var previous=next.Step;
                 next.Tick(speech.Delta(next.Text,dt),world.NearDesk);
+                bool lowMoved=world.TickLowWorld(dt,previous);
                 world.Apply();
                 bool wingMoved=world.TickWing(dt);
                 if (next.Step==Beat.Unseal) wingMoved=true;
-                if (wingMoved || locked || previous!=next.Step || next.Step==Beat.Opening || input.Interact) Physics.SyncTransforms();
+                if (lowMoved || wingMoved || locked || previous!=next.Step || next.Step==Beat.Opening || input.Interact) Physics.SyncTransforms();
                 // The interlock closes the threshold; feet and view remain live inside.
             }
             rig.Look(input.Swipe,dt);
@@ -343,7 +344,7 @@ namespace Holloway
             if (!storyHud.Intro && !chapter.Reading)
                 hud.Draw(input,false,focus!=null,torch.Owned,torch.Lit,torch.Stowed,world.Carrying);
             storyHud.Draw(focus);
-            if (!chapter.Reading) { overlay.Draw(); overlay.ShowMeter(); }
+            if (!chapter.Reading) { overlay.Draw(); overlay.ShowMeter(world.FieldTime); }
         }
 
         void OnDestroy()

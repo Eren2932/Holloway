@@ -9,7 +9,25 @@ namespace Holloway
         Animator actor;
         SkinnedMeshRenderer skin;
         Transform hips,head;
-        Arm left,right;
+        Arm left,right,bootL,bootR;
+        bool onDuty;
+        float holdGrip,stepPhase,stepWeight,sideStep;
+        Vector3 serviceWrist;
+        // Inputs from the same evaluated frame as the screen/lever, never from a second timer.
+        public void Service(Vector3 grip,float weight,float distance,float stride,float sideways)
+        {
+            onDuty=true;holdGrip=weight;
+            serviceWrist=transform.InverseTransformPoint(grip)+Vector3.right*.055f;
+            stepPhase=distance*(Mathf.PI/.49f);stepWeight=stride;sideStep=sideways;
+        }
+        void Boot(Arm leg,float sign)
+        {
+            float phase=stepPhase+(sign>0?Mathf.PI:0);
+            float lift=Mathf.Max(0,Mathf.Sin(phase))*stepWeight;
+            float reach=-Mathf.Cos(phase)*stepWeight;
+            leg.Pose(transform,new Vector3(.099f*sign+.073f*reach*sideStep,.092f+.086f*lift,
+                -.01f+.192f*reach*(1-sideStep)),Quaternion.Euler(9*lift,0,0));
+        }
         readonly SatoSpeech lips=new SatoSpeech();
         float clock,gaze,around,quiet;
         Vector3 direction=Vector3.forward;
@@ -25,15 +43,16 @@ namespace Holloway
             readonly Transform shoulder,elbow,wrist;
             readonly float a,b;
             readonly Vector3 bend;
-            public Arm(Transform[] bones,bool left)
+            public Arm(Transform[] bones,bool left,bool leg=false)
             {
                 string side=left ? "Left" : "Right";
-                shoulder=System.Array.Find(bones,t=>t.name==side+"UpperArm");
-                elbow=System.Array.Find(bones,t=>t.name==side+"LowerArm");
-                wrist=System.Array.Find(bones,t=>t.name==side+"Hand");
+                shoulder=System.Array.Find(bones,t=>t.name==side+(leg?"UpperLeg":"UpperArm"));
+                elbow=System.Array.Find(bones,t=>t.name==side+(leg?"LowerLeg":"LowerArm"));
+                wrist=System.Array.Find(bones,t=>t.name==side+(leg?"Foot":"Hand"));
                 a=elbow.localPosition.magnitude;b=wrist.localPosition.magnitude;
-                bend=new Vector3(left?-.45f:.45f,-1,-.55f);
+                bend=leg?Vector3.forward:new Vector3(left?-.45f:.45f,-1,-.55f);
             }
+            public Vector3 Centre => wrist.position;
             public void Pose(Transform root,Vector3 local,Quaternion palm)
             {
                 Vector3 aim=root.TransformPoint(local)-shoulder.position;
@@ -54,6 +73,7 @@ namespace Holloway
             var bones=skin.bones;
             hips=skin.rootBone;head=System.Array.Find(bones,t=>t.name=="Head");
             left=new Arm(bones,true);right=new Arm(bones,false);
+            bootL=new Arm(bones,true,true);bootR=new Arm(bones,false,true);
         }
         void OnEnable() { previous=null; speaking=false; }
         public void Sync(Passage story,Transform eye,VoiceTrack voice,bool blocked,float dt)
@@ -61,7 +81,8 @@ namespace Holloway
             if (!isActiveAndEnabled) return;
             actor.speed=blocked?0:1;
             if (blocked || dt<=0) return;
-            released=story.InShift;
+            released=story.InShift || story.InLow;
+            if (!story.InLow && story.Step!=Beat.Descent && story.Step!=Beat.OneMore) onDuty=false;
             clock+=dt;
             string line=story.SatoSpeaking ? story.Text : null;
             if (previous!=line)
@@ -102,6 +123,20 @@ namespace Holloway
         {
             // Absolute constraints keep the contact stable even while a page is blocking time.
             hips.localPosition=new Vector3(.009f*Mathf.Sin(clock*1.31f),.942f+.003f*Mathf.Sin(clock*2.62f),0);
+            if (onDuty)
+            {
+                hips.localPosition-=Vector3.up*((.036f+.008f*Mathf.Cos(2*stepPhase))*stepWeight);
+                Boot(bootL,-1);Boot(bootR,1);
+                float swing=.137f*stepWeight*Mathf.Cos(stepPhase)*(1-sideStep);
+                left.Pose(transform,Vector3.Lerp(new Vector3(-.264f,1.016f,.14f-swing),serviceWrist,holdGrip),
+                    Quaternion.Euler(0,72*(1-holdGrip),0));
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                if (holdGrip>=1 && Vector3.Distance(left.Centre,transform.TransformPoint(serviceWrist))>.012f)
+                    Debug.LogError("[Holloway] Service grip drift exceeds 12 mm");
+#endif
+                right.Pose(transform,new Vector3(.264f,1.035f+.14f*holdGrip,.136f+swing+.091f*holdGrip),Quaternion.Euler(0,-72,0));
+                return;
+            }
             if (released) left.Pose(transform,new Vector3(-.264f,1.016f,.14f),Quaternion.Euler(0,72,0));
             else left.Pose(transform,new Vector3(-.30f,1.356f,.333f),Quaternion.identity);
             float lift=Mathf.Abs(gesture);

@@ -12,10 +12,12 @@ namespace Holloway
         Rescue, Passes, Threads, Phone, Handset, Steps, Outside, Mix, Aligned, Search, Proof,
         Seam, Shirts, Flag, AnswerGiven, GoBack, SealDown, Lowering, OpenHall, Home, KnockDoor, Threshold,
         Unseal, Survey, Deduce, NoWay, ToBoard, RollCall, AllClear, ByBench, AtLift, WaitRx,
-        Cough, Talk, PocketAir, PassVoice, OneMore, Descent
+        Cough, Talk, PocketAir, PassVoice, OneMore, Descent,
+        Grating, BackRun, WardBack, Sounding, Flex, CrossingLead, Pinched, Rejoined, Notched, Kindness, Cradle,
+        Mist, Crossbar, AtMark, WaitEbb, BoardDown, HerVoice
     }
-    public enum Target { Log, Second, Lamp, Floor, Photo, Album, Names, Spool, Radio, Door, Rails, Tea, Coats, Pendant, Closer, Tooth, Sight, Mitt, Bypass, Crank, Pane, Loop, Outlet, Shoulder, Twin, Receiver, Recorder, Striker, Beacon, Prints, Concrete, CutWire, Stump, Mouthpiece, SecondVoice }
-    public enum Sound { None, Cloth, Click, Water, Air, Handle, Cable, Scrape, Paper, Brake, Gate, Chime, Carrier, Dial, Voice, Extract, Rubber, Swell, Rattle, Enamel, Inhale, Rap, Plastic, ReplyBell, Runner, Roster, Teacup, LowerBreath }
+    public enum Target { Log, Second, Lamp, Floor, Photo, Album, Names, Spool, Radio, Door, Rails, Tea, Coats, Pendant, Closer, Tooth, Sight, Mitt, Bypass, Crank, Pane, Loop, Outlet, Shoulder, Twin, Receiver, Recorder, Striker, Beacon, Prints, Concrete, CutWire, Stump, Mouthpiece, SecondVoice, ServiceGate, WardEcho, Inlet, ReturnPipe, ServiceDoor, ServiceTooth, LoopLead, CradleDesk, ShoreSet, PipeHood, LampLeft, LampMiddle, LampRight, StopLeft, StopMiddle, StopRight }
+    public enum Sound { None, Cloth, Click, Water, Air, Handle, Cable, Scrape, Paper, Brake, Gate, Chime, Carrier, Dial, Voice, Extract, Rubber, Swell, Rattle, Enamel, Inhale, Rap, Plastic, ReplyBell, Runner, Roster, Teacup, LowerBreath, LampWheel, CartWheel, CartStop }
 
     // No timers in coroutines: modal pages, app suspension and pause all stop the same clock.
     public sealed partial class Passage
@@ -167,7 +169,7 @@ namespace Holloway
         Cue[] track=Silence;
         int index=-1;
         float replay=-1;
-        public void Start() { if (!Active) Enter(Beat.Call,Call); }
+        public void Start() { if (!Active) { ResetWindows();Enter(Beat.Call,Call); } }
         void Enter(Beat step,Cue[] cues=null)
         {
             Step=step; Age=0; replay=-1; Select(cues??Silence,0);
@@ -194,6 +196,8 @@ namespace Holloway
         public bool LogAction => Step==Beat.Answer || Step==Beat.Thread || (Step==Beat.Fetch && !Replayed && Age>=2.8f && Age<11.8f);
         public bool Act(Target target,bool owns,float x)
         {
+            if (target==Target.ServiceGate) return BeginDescent();
+            if (InLow && target!=Target.Photo && target!=Target.Album) return LowAct(target);
             if (InShift && target!=Target.Photo && target!=Target.Album) return ShiftAct(target);
             switch (target)
             {
@@ -278,7 +282,7 @@ namespace Holloway
                 case Beat.Bucket: if (Age>=4.8f) Enter(Beat.Cross); break;
                 case Beat.Whisper: if (Age>=7.2f) Enter(Beat.Below); break;
                 case Beat.Permission: if (Age>=PermissionEnd) Enter(Beat.Cleared); break;
-                default: if (InShift) TickShift(); else TickGlass(); break;
+                default: if (InLow) TickLow(); else if (InShift) TickShift(); else if (InGlass) TickGlass(); break;
             }
         }
         public string WorkshopGoal { get; private set; }
@@ -317,7 +321,7 @@ namespace Holloway
                 case Beat.Whisper: return Age<3.6f ? "Посмотри под ноги" : "Пережди волну у поручня";
                 case Beat.Permission: return "Слушай верхний пост";
                 case Beat.Cleared: return "Вернись по решётке к лифту. Нажми «0»";
-                default: return InShift ? ShiftGoal() : GlassGoal();
+                default: return InLow ? LowGoal() : InShift ? ShiftGoal() : GlassGoal();
             }
         }
         // Only stable landing states are persisted. Never save cabin motion or half a transaction.
@@ -342,7 +346,7 @@ namespace Holloway
                     case Beat.Middle: return 13;
                     case Beat.Below: return 14;
                     case Beat.Cleared: return 15;
-                    default: return InShift ? ShiftAnchor() : GlassAnchor();
+                    default: return InLow ? 47+(int)Step-(int)Beat.Grating : InShift ? ShiftAnchor() : GlassAnchor();
                 }
             }
         }
@@ -350,7 +354,10 @@ namespace Holloway
             Beat.Window,Beat.Pressure,Beat.Link,Beat.RouteDrain,Beat.Fallen,Beat.Stooped,Beat.Passes,Beat.Phone,
             Beat.Handset,Beat.Outside,Beat.Aligned,Beat.Seam,Beat.Flag,Beat.GoBack,Beat.Home,Beat.Threshold,
             Beat.Unseal,Beat.Survey,Beat.NoWay,Beat.ToBoard,Beat.RollCall,Beat.AllClear,Beat.ByBench,Beat.AtLift,
-            Beat.WaitRx,Beat.Cough,Beat.Talk,Beat.PocketAir,Beat.PassVoice,Beat.OneMore,Beat.Descent };
+            Beat.WaitRx,Beat.Cough,Beat.Talk,Beat.PocketAir,Beat.PassVoice,Beat.OneMore,Beat.Descent,
+            Beat.Grating,Beat.BackRun,Beat.WardBack,Beat.Sounding,Beat.Flex,Beat.CrossingLead,Beat.Pinched,
+            Beat.Rejoined,Beat.Notched,Beat.Kindness,Beat.Cradle,
+            Beat.Mist,Beat.Crossbar,Beat.AtMark,Beat.WaitEbb,Beat.BoardDown,Beat.HerVoice };
         // Preserve all 15 legacy bits. Bit 15 extends the landing, 16..19 store local
         // evidence, 20 is receive, 21..24 the current line of the chapter V conversation.
         public static int Landing(int bits) { return (bits&15) | ((bits>>7)&16) | ((bits>>10)&32); }
@@ -358,13 +365,13 @@ namespace Holloway
         public int Snapshot(bool owned,bool lit,bool stowed=false)
         {
             if (Anchor==0) return 0;
-            int local=InShift ? ShiftBits() : (Step==Beat.Seam || Step==Beat.Shirts) ? Clues<<16 : 0;
+            int local=InLow ? LowBits() : InShift ? ShiftBits() : (Step==Beat.Seam || Step==Beat.Shirts) ? Clues<<16 : 0;
             return Encode(Anchor) | local | (Bookmark()<<13) | (Tried?4096:0) | (owned?16:0) | (owned && lit?32:0) | (HasPhoto?64:0) | (Mounted?128:0) | (Replayed?256:0) | (owned && stowed?512:0) | (Step==Beat.Cross?1024:0);
         }
         public static bool Valid(int bits)
         {
             int a=Landing(bits);
-            return bits>0 && bits<(1<<25) && ValidLocal(a,bits) && ValidMark(a,(bits>>13)&3) && ((bits&4096)==0 || a>=17) && ((bits&1024)==0 || a==12) && ((bits&512)==0 || (bits&16)!=0) && a>0 && a<Saved.Length && ((bits&32)==0 || (bits&16)!=0)
+            return bits>0 && bits<(1<<30) && (a>=57 || bits<(1<<25)) && ValidLocal(a,bits) && (a>=57 || ValidMark(a,(bits>>13)&3)) && ((bits&4096)==0 || a>=17) && ((bits&1024)==0 || a==12) && ((bits&512)==0 || (bits&16)!=0) && a>0 && a<Saved.Length && ((bits&32)==0 || (bits&16)!=0)
                 && (bits&192)!=192 && (a<3 ? (bits&192)==0 : (bits&16)!=0);
         }
         public void Restore(int bits)
@@ -375,7 +382,9 @@ namespace Holloway
             int a=Landing(bits),mark=(bits>>13)&3;
             Clues=a==27 ? (bits>>16)&7 : 0;
             Evidence=0; Receiving=false;
-            if (a>=32) RestoreShift(Saved[a],bits);
+            Branches=0;LostContact=FarSide=false;ServiceCloser.Reset();ResetWindows();
+            if (a>=47) RestoreLow(Saved[a],bits);
+            else if (a>=32) RestoreShift(Saved[a],bits);
             else if (mark!=0) ContinueGlass(a,mark);
             else Enter((bits&1024)!=0 ? Beat.Cross : Saved[Landing(bits)]);
             if (Step==Beat.Names) Age=6;

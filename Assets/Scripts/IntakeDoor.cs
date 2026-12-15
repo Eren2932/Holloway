@@ -7,6 +7,8 @@ namespace Holloway
         public float Opening { get; private set; }
         public bool Latched { get; private set; }
         float hold,velocity;
+        public void Reset() { Latched=false;Opening=hold=velocity=0; }
+        public void RestoreOpen() { Reset();Opening=1.21f;hold=3.25f; }
         public void Restore() { Latched=true;Opening=.16f;hold=velocity=0; }
         public bool Open()
         {

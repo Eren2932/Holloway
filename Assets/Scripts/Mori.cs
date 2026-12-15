@@ -65,6 +65,13 @@ namespace Holloway
             tile.localRotation=Quaternion.Euler(14,0,-11);
             LightBake.NoCast(body);LightBake.Finish(body,true,tile,eyes,mouth,face,sleeveL,sleeveR,legL,legR,chest);
         }
+        public void Brake(Vector3 grip,float weight)
+        {
+            Vector3 hand=new Vector3(0,-.552f,.033f);
+            var local=sleeveL.parent.InverseTransformPoint(grip)-sleeveL.localPosition;
+            var pose=sleeveL.localRotation;
+            sleeveL.localRotation=Quaternion.Slerp(pose,Quaternion.FromToRotation(pose*hand,local)*pose,weight);
+        }
         public void Pose(Vector3 pos,float yaw,float sit,float reach,float stride,bool shield,bool speak,float t)
         {
             body.localPosition=pos;

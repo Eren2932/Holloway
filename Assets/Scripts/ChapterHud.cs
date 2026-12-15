@@ -229,7 +229,7 @@ namespace Holloway
             float y=safe.y+(32-18*compact)*u;
             float w=Mathf.Min(safe.width*.56f,572*u);
             Gradient(new Rect(x-159*u,y-55*u,w+200*u,175*u),show*(.47f-.2f*compact));
-            Text(new Rect(x,y,w,29*u),state.Next.Active ? (state.Next.InShift ? "V   /   СМЕНА В СБОРЕ" : state.Next.InGlass ? "IV   /   СТЕКЛО" : state.Next.AtHall ? "III   /   ЗАЛ ВСТРЕЧИ" : "II   /   ЧЕЛОВЕК НАВЕРХУ") : "ТЕКУЩАЯ ЦЕЛЬ",16,Gold,show*(1-compact),TextAnchor.MiddleLeft);
+            Text(new Rect(x,y,w,29*u),state.Next.Active ? (state.Next.InLow ? "VI   /   НИЗКАЯ ВОДА" : state.Next.InShift ? "V   /   СМЕНА В СБОРЕ" : state.Next.InGlass ? "IV   /   СТЕКЛО" : state.Next.AtHall ? "III   /   ЗАЛ ВСТРЕЧИ" : "II   /   ЧЕЛОВЕК НАВЕРХУ") : "ТЕКУЩАЯ ЦЕЛЬ",16,Gold,show*(1-compact),TextAnchor.MiddleLeft);
             var line=new Rect(x,y+(34-22*compact)*u,w,51*u);
             Text(line,task,25-3*compact,White,show*(1-.28f*compact),TextAnchor.MiddleLeft);
             GUI.color=new Color(Gold.r,Gold.g,Gold.b,.88f*show);

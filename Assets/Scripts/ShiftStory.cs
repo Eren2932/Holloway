@@ -60,10 +60,10 @@ namespace Holloway
             new Cue(22.4f,Kento,"Я знаю, что у тебя по списку."),
             new Cue(27.1f,Kento,"Спускаемся ещё за одной.")
         };
-        public bool InShift => (int)Step>=(int)Beat.Unseal;
+        public bool InShift => (int)Step>=(int)Beat.Unseal && (int)Step<=(int)Beat.Descent;
         public int Evidence { get; private set; }
         public bool Receiving { get; private set; }
-        public bool HasPortable => InShift && (Step!=Beat.Unseal || Age>=4.8f);
+        public bool HasPortable => InLow || InShift && (Step!=Beat.Unseal || Age>=4.8f);
         public bool CanListen => HasPortable && !Receiving && !Inspecting && (int)Step<=(int)Beat.WaitRx;
         // The press is committed immediately, even during a line. Never overwrite a speaking cue.
         // AtLift owns its scene once entered; a later press can only arm the common continuation.
@@ -141,7 +141,7 @@ namespace Holloway
                 case Beat.PocketAir:return "Слушай, откуда отвечает Аои";
                 case Beat.PassVoice:return "Дай микрофон второму Рэну у скамьи";
                 case Beat.OneMore:return "Дождись ответа берега";
-                case Beat.Descent:return "К служебному спуску   /   Конец главы V";
+                case Beat.Descent:return "К решётке рядом с доской смены";
                 default:return Chapter.Ending;
             }
         }
@@ -170,6 +170,7 @@ namespace Holloway
         {
             if (a<32) return a==27 && ((bits>>13)&3)==0 ? (bits>>16)<8 : (bits>>16)==0;
             if (a>=Saved.Length) return false;
+            if (a>=47) return ValidLow(a,bits);
             int found=(bits>>16)&15, line=bits>>21;
             bool rx=(bits&(1<<20))!=0;
             if (a==32 && (found!=0 || line==0 && rx)) return false;
